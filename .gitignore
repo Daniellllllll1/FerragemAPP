@@ -1,0 +1,30 @@
+node_modules/
+test-results/
+
+# Variáveis de ambiente (não commitar segredos)
+.env
+.env.local
+*.env
+
+# Dados e uploads do servidor (não commitar dados de clientes)
+server/data/
+server/uploads/
+data/
+uploads/
+
+# Build e saída
+*.html
+web/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+~*

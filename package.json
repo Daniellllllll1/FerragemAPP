@@ -1,0 +1,32 @@
+{
+  "name": "app-ferragem",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "biome lint src tests build.mjs previa.mjs",
+    "preview": "node previa.mjs",
+    "test": "node --test tests/modelo.test.js tests/avisos.test.js tests/seguranca.test.js tests/navegador.test.js",
+    "server": "node server/index.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@resvg/resvg-js": "2.6.2",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0",
+    "ws": "^8.23.4"
+  }
+}

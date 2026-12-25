@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" class="simbolos">
+  <defs>
+    <pattern id="cortes" width="4" height="8" patternUnits="userSpaceOnUse" patternTransform="skewX(-23)">
+      <path d="M.5 0v8" stroke="currentColor" stroke-width=".7" opacity=".55"/>
+    </pattern>
+    <g id="volta" fill="none">
+      <path d="M0-29C-14-23-15 21 0 29l3 1M-1-26C-10-16-10 19 1 26" stroke-width="1.05"/>
+      <path d="M-5 17q2 8 8 11M-3-26l3-3" stroke-width=".7"/>
+    </g>
+    <marker id="ponta" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse">
+      <path d="m0 0 8 3-8 3 2-3z" fill="#ef7842"/>
+    </marker>
+    <!-- Vista oblíqua de um parafuso e uma porca. As linhas de cota são apenas visuais. -->
+    <symbol id="parafuso" viewBox="0 0 384 212">
+      <g stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round" fill="none">
+        <g transform="translate(62 163) rotate(-30)">
+          <g stroke-width=".9">
+            <path d="M-62 0H263M171-80V80" stroke-dasharray="18 5 2 5" opacity=".52"/>
+            <g stroke="#ef7842">
+              <path d="M0-36v-32M163-57v-11M-16 0h-17M-26-8V8"/>
+              <path d="M1-61H162" marker-start="url(#ponta)" marker-end="url(#ponta)"/>
+            </g>
+          </g>
+          <path d="M165-52h40q12 7 17 26v52q-5 17-17 26h-40l-17-26v-52Z"/>
+          <path fill="url(#cortes)" d="M181 26h41l-17 26h-40z"/>
+          <path d="M165-52q11 7 16 26v52q-4 17-16 26M181-26h41M181 26h41"/>
+          <path d="M181-26q19 8 41 0m-41 52q19-8 41 0m-57-78q25 1 29 26m11-26q-5 2-11 26M165 52q22-3 29-26m11 26q-6-2-11-26" stroke-width=".85"/>
+          <ellipse cx="165" rx="17.4" ry="49.5"/>
+          <path d="M165-41a14 41 0 1 0 .1 82 14 41 0 1 0-.1-82Z" stroke-width=".8"/>
+          <path d="M164-30a10 30 0 0 1 0 60H0q-12-6-12-30t12-30Z" fill="var(--planche, #232624)"/>
+          <path d="M164-28a10 28 0 0 1 0 56M124-30a11 30 0 0 0 0 60M120-30a11 30 0 0 0 0 60"/>
+          <path d="M113 15h58m-58 3h58m-57 3h55m-54 3h54m-52 3h50M117-17h55m-52-9h47" stroke-width=".75"/>
+          <path d="M-57 0h324" stroke-dasharray="18 5 2 5" stroke-width=".65" opacity=".6"/>
+          <use href="#volta" x="114"/><use href="#volta" x="107"/><use href="#volta" x="100"/>
+          <use href="#volta" x="93"/><use href="#volta" x="86"/><use href="#volta" x="79"/>
+          <use href="#volta" x="72"/><use href="#volta" x="65"/><use href="#volta" x="58"/>
+          <use href="#volta" x="51"/><use href="#volta" x="44"/><use href="#volta" x="37"/>
+          <use href="#volta" x="30"/><use href="#volta" x="23"/><use href="#volta" x="16"/>
+          <use href="#volta" x="9"/><use href="#volta" x="2"/>
+          <ellipse cx="-4" rx="10" ry="26" fill="var(--planche, #232624)"/>
+          <ellipse cx="-4" rx="8" ry="23" stroke-width=".8"/>
+          <path d="M-28 0H10M-4-34v68" stroke-width=".75" stroke-dasharray="8 3" stroke="#ef7842"/>
+        </g>
+        <g transform="translate(287 134) rotate(12)">
+          <path d="M-49 0v34l25 24h48l25-24V0"/>
+          <path d="M-49 0v34l25 24V24Z" fill="url(#cortes)"/>
+          <path d="M-24 58V24h48v34M-24 24-49 0l25-24h48L49 0 24 24"/>
+          <path d="M-24 24Q0 36 24 24q18-3 25-24M-24 24Q-43 20-49 0M-24 58Q0 48 24 58q20-7 25-24M-24 58q-21-10-25-24" stroke-width="1"/>
+          <path d="M-20 32v20m3-19v18m3-17v16m3-16v16m37-21v22m3-23v22m3-24v22" stroke-width=".72"/>
+          <ellipse rx="44" ry="23"/>
+          <ellipse rx="28" ry="16"/>
+          <ellipse rx="25" ry="13"/>
+          <path d="M-25 0q21-19 48 3m-47 1q20-18 45 2m-43 1q20-15 40 2m-37 0q16-12 32 2m-27 0q12-8 22 1" stroke-width=".9"/>
+          <path d="M-68 0h136M0-55v136" stroke="#ef7842" stroke-width=".85" stroke-dasharray="14 4 3 4"/>
+        </g>
+        <g stroke="#ef7842" stroke-width=".9">
+          <path d="M107 200l63-36m35-20 24-14"/>
+          <path d="M126 188l91-52" marker-start="url(#ponta)" marker-end="url(#ponta)"/>
+          <path d="M51 54h18m-9-9v18m246-14h20m-10-10v20"/>
+        </g>
+      </g>
+    </symbol>
+    <g id="anel">
+      <circle cx="8" cy="0" r="2.7" fill="#363832" stroke="none"/>
+      <path d="M-1 3c-8-6 4-9 9-3" fill="none" stroke="#313431" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+    <g id="porca">
+      <path d="m-14-2 4-8 14-3 10 6v8l-4 8-14 3-10-6Z" fill="#b6bcb9"/>
+      <path d="m-14-2 4-8 14-3 10 6-4 8-14 3Z" fill="#edf0eb"/>
+      <path d="M10 1v8M-4 4v8"/>
+      <ellipse cy="-4" rx="6" ry="4" fill="#fff4df" transform="rotate(-11)"/>
+    </g>
+    <!-- Pequenas ilustrações, sem texto incorporado, para os estados vazios. -->
+    <symbol id="caderneta" viewBox="0 0 240 152">
+      <ellipse cx="123" cy="133" rx="88" ry="6" fill="currentColor" opacity=".075"/>
+      <g stroke="#373936" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <g transform="translate(60 24) rotate(-10)">
+          <rect x="2" y="5" width="96" height="115" rx="7" fill="#df561e"/>
+          <rect width="96" height="114" rx="7" fill="#ff783b"/>
+          <path d="M89 9h10v16H89" fill="#ffad7b"/>
+          <path d="M89 29h10v16H89" fill="#e7b861"/>
+          <rect x="3" y="3" width="86" height="106" rx="4" fill="#dedacf"/>
+          <rect x="1" y="0" width="86" height="105" rx="4" fill="#fffaf0"/>
+          <path d="M18 28h61M18 38h61M18 48h61M18 58h61M18 68h61M18 78h61M18 88h61" stroke="#9eaaa9" stroke-width="1.2"/>
+          <path d="M60 23v71" stroke="#df6a37" stroke-width="1"/>
+          <path d="M22 14h26m-26 4h17" stroke-width="2.2"/>
+          <path d="M23 34l5-2 3 1 7-1m-14 12 6-1 4 1 9-2m-19 11 5 1 3-2 8 1m24-19h9m-9 10h7m-7 9h8" stroke="#636962" stroke-width="1.5"/>
+          <use href="#anel" y="11"/><use href="#anel" y="23"/><use href="#anel" y="35"/><use href="#anel" y="47"/>
+          <use href="#anel" y="59"/><use href="#anel" y="71"/><use href="#anel" y="83"/><use href="#anel" y="95"/>
+          <path d="M12 116h77" stroke="#ffbb8e" stroke-width="1.5"/>
+        </g>
+        <g transform="translate(182 23) rotate(33)">
+          <path d="M0 1h13v89l-6.5 20L0 90Z" fill="#ffe2b0"/>
+          <path d="M0 6V1q0-3 3-3h7q3 0 3 3v5" fill="#414842"/>
+          <path d="M0 5h13v85l-3-2-3.5 2L3 88l-3 2Z" fill="#ff772f"/>
+          <path d="M4 13v73" stroke="#ffbe85" stroke-width="2.5"/>
+          <path d="M10 13v73" stroke="#b8461d" stroke-width="1.5"/>
+          <path d="M0 5h13v7H0Z" fill="#e3e7df"/>
+          <path d="M4 103h5l-2.5 7Z" fill="#333632"/>
+        </g>
+        <use href="#porca" x="47" y="120"/>
+        <path d="m39 60-8-4m16-4-1-8m147 39 8-3m-8 13 5 3" fill="none" stroke="#ec6a31" stroke-width="2.8"/>
+      </g>
+    </symbol>
+    <symbol id="caixa" viewBox="0 0 240 152">
+      <ellipse cx="116" cy="133" rx="90" ry="6" fill="currentColor" opacity=".08"/>
+      <g stroke="#373936" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+        <path d="m60 52 76-14 45 17-76 17Z" fill="#936642"/>
+        <path d="M60 52v55l45 28V72Z" fill="#e6b478"/>
+        <path d="M105 72v63l76-23V55Z" fill="#ffda9d"/>
+        <path d="M60 52 82 31l78-12-24 19Zm76-14 19-20 43 16-17 21Z" fill="#fff0d2"/>
+        <path d="M60 52 39 72l44 21 22-21 16 20 75-20-15-17-76 17Z" fill="#ffe6b6"/>
+        <path d="m143 87 23-6v17l-23 7Z" fill="#fffaf0"/>
+        <path d="m151 89 10-3m-10 9 6-2m-40 29 13-4" stroke-width="1.2"/>
+        <path d="M60 41 50 35m23-6L68 16m99 2 8-7" stroke="#ed6a31" stroke-width="2.8"/>
+        <use href="#porca" x="59" y="124"/>
+      </g>
+    </symbol>
+    <symbol id="etiqueta" viewBox="0 0 240 152">
+      <ellipse cx="119" cy="135" rx="77" ry="6" fill="currentColor" opacity=".08"/>
+      <g stroke="#373936" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+        <path d="m47 89 67-62 47 4-5 48-69 53Z" fill="#ff803d"/>
+        <path d="m56 88 64-63 51 8-1 42-68 58Z" fill="#fff1d6"/>
+        <circle cx="151" cy="49" r="7" fill="#ff803d"/>
+        <path d="M151 49C188-30 216 54 151 49Z" fill="none"/>
+        <path d="m102 103 13-44" stroke="#da5824" stroke-width="6"/>
+        <circle cx="95" cy="73" r="7" fill="none" stroke-width="4"/>
+        <circle cx="123" cy="90" r="7" fill="none" stroke-width="4"/>
+        <path d="m64 46-9-5m21-6-4-10m104 68 10 5" stroke="#ed6a31" stroke-width="2.8"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
