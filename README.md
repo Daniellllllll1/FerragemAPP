@@ -4,6 +4,170 @@ Abra [App Ferragem - revisado.html](<../App Ferragem - revisado.html>) no Chrome
 
 **Para experimentar:** escolha **Testar com exemplos**, procure Marina Rocha e abra **Anotar compra**. Use a senha fictícia `Marina na demo` para assinar. Em **Ver como cliente**, a ficha de exemplo usa o código `4821` e essa mesma senha. **Sair da demo** descarta os registros de teste. A demonstração não grava fichas reais, não restaura arquivos nem envia avisos; seus recibos têm a marca **Demonstração · sem valor**.
 
+## Visão geral
+
+Este é um app de caderneta/fiado para lojas de materiais de construção, com duas camadas:
+
+- **Frontend (SPA):** HTML, CSS e JavaScript vanilla com módulos ES, armazenamento local criptografado (IndexedDB/localStorage via `ferragem-app-v2`), Web Crypto API (PBKDF2-SHA-256 com 600.000 iterações, AES-GCM-256, ECDSA P-256), fotos tratadas no aparelho e PWA instalável.
+- **Backend (servidor Node.js/Express):** `server/index.js` expõe API REST para sincronização na nuvem (clientes, lançamentos, produtos, promoções), upload de fotos, backup/restaurar, auditoria (quem editou quê e quando), autenticação de dono e atendentes, notificações push (inscrição/envio) e WebSocket para sincronização em tempo real. O banco é um arquivo JSON (`server/data/banco.json`) e as fotos ficam em `server/uploads/`.
+
+O app continua funcionando totalmente off-line; o servidor é opcional e serve para sincronizar dados entre aparelhos, guardar fotos na nuvem e sincronizar em tempo real.
+
+## Stack e arquitetura
+
+| Camada | Tecnologia | Onde fica |
+|--------|------------|-----------|
+| Frontend | JS ES modules, HTML5, CSS3, service worker | `src/` |
+| Build | esbuild (`build.mjs`) | raiz |
+| Lint | biome | `package.json` |
+| Testes | playwright-core | `tests/` |
+| Backend | Node.js 22+, Express, cors, helmet, express-rate-limit, multer, ws | `server/index.js` |
+| Banco do servidor | JSON em arquivo | `server/data/banco.json` |
+| Fotos do servidor | uploads em disco | `server/uploads/` |
+
+Modelo de dados: `clientes`, `lanc` (lançamentos: compra/pagamento/estorno), `prod` (produtos), `promo` (promoções). Todo cálculo de dinheiro é feito em centavos, sem ponto flutuante para moeda.
+
+## Primeiros passos
+
+Requer Node.js 22 ou mais recente.
+
+```powershell
+# Na pasta app-ferragem
+npm.cmd ci --ignore-scripts --no-audit --no-fund
+npm.cmd run build
+npm.cmd run lint
+npm.cmd test
+```
+
+O build atualiza `../App Ferragem - revisado.html` e a pasta `web/`.
+
+## Servidor backend (nuvem)
+
+O servidor roda em Node.js e sincroniza o app entre aparelhos. Inicie com:
+
+```powershell
+SENHA_LOJA=sua-senha-forte-aqui npm.cmd run server
+```
+
+Ou crie o arquivo `server/.env` (ignorado pelo git) com:
+
+```
+PORTA=3333
+SENHA_LOJA=sua-senha-forte-aqui
+URL_FRONTEND=https://seu-frontend.vercel.app
+```
+
+**Nunca commite `server/.env` nem coloque senha de verdade no código.** O `.gitignore` já ignora `.env`, `server/data/`, `server/uploads/` e `*.html`.
+
+Endpoints principais (todos sob `http://localhost:3333` ou o host da nuvem):
+
+| Método | Caminho | Descrição |
+|--------|---------|-----------|
+| GET | `/status` | Saúde do servidor |
+| POST | `/login` | Autenticação do dono (rate limited: 10 req/15 min) |
+| POST | `/usuarios` | Cadastra atendente (somente dono autenticado) |
+| GET | `/sincronizar` | Puxa dados do servidor (pull) |
+| POST | `/sincronizar` | Envia dados para o servidor (push) |
+| POST | `/fotos` | Upload de foto (somente imagens, até 15 MB) |
+| GET | `/clientes`, `/lancamentos`, `/produtos`, `/promocoes` | Lista recursos |
+| POST | `/auditoria` | Registra evento de edição |
+| GET | `/auditoria` | Lista eventos de auditoria |
+| GET | `/backup` | Backup completo do servidor |
+| POST | `/push/inscrever` | Inscreve dispositivo para notificações push |
+| GET | `/push/inscritos` | Lista dispositivos inscritos |
+| POST | `/push/notificar` | Envia notificação push (somente dono) |
+| WS | `/sincronizar-ws` | Sincronização em tempo real via WebSocket |
+
+Rate limiting: 120 req/min geral, 10 req/15 min para login. Autenticação por Bearer token com hash SHA-256 da `SENHA_LOJA` (variável de ambiente, nunca hardcoded).
+
+## Sincronização na nuvem
+
+No frontend, o módulo `src/sincronizacao.js` expõe:
+
+- `configurarServidor(url, senhaLoja)` — define URL e senha da loja
+- `login(senhaLoja)` — autentica e guarda token em `localStorage`
+- `puxar(dadosLocais)` — baixa dados do servidor (pull)
+- `enviar(dadosLocais)` — envia dados locais para o servidor (push)
+- `enviarFoto(arquivo)` — envia foto para o servidor
+- `sincronizar(dadosParaEnviar)` — pull + push
+- `onSincronizacao(callback)` — escuta atualizações remotas
+- `estaConfigurado()`, `tempoDesdeUltimoSync()`
+
+No `src/app.js`, `salvar()` chama sincronização automática após gravar localmente e um `setInterval` de 120 s sincroniza quando a aba está visível. O fluxo é **offline-first**: grava local primeiro, sincroniza na nuvem quando houver conexão.
+
+## Autenticação: dono vs atendente
+
+- **Dono:** autentica via `SENHA_LOJA` no login. Pode cadastrar atendentes (`POST /usuarios`), editar tudo, enviar notificações push e restaurar backups.
+- **Atendente:** cadastrado pelo dono via `/usuarios`. Tem acesso restrito — pode registrar recebimentos e lançamentos, mas não acessa funções administrativas do dono.
+
+O frontend ainda não tem telas dedicadas de login de atendente (pendente — veja "Trabalhos sugeridos" abaixo).
+
+## Notificações push
+
+O servidor expõe:
+- `POST /push/inscrever` — o dispositivo se inscreve para receber avisos
+- `GET /push/inscritos` — lista dispositivos inscritos
+- `POST /push/notificar` — envia notificação a todos os inscritos (somente dono autenticado)
+
+No navegador, notificações exigem HTTPS (ou localhost) e permissão explícita do usuário. O service worker (`src/sw.js`) foca a janela aberta ao tocar em um aviso.
+
+## Auditoria
+
+Toda edição de ficha gera um evento de auditoria gravado pelo servidor (`POST /auditoria`), contendo quem editou, qual ficha, o que mudou e quando. Consulte via `GET /auditoria`. O frontend ainda precisa enviar esses eventos ao editar fichas (pendente — veja "Trabalhos sugeridos").
+
+## Relatórios CSV/PDF
+
+- **CSV:** `modelo.js` já monta CSV de contas a receber e vendas (requer autorização da loja; contém nome, telefone e saldo em texto aberto — guarde com acesso restrito).
+- **PDF:** ainda não implementado no frontend. Pode ser gerado com `window.print()` do HTML já existente ou com uma biblioteca de PDF no servidor (pendente).
+
+## Fotos e localização
+
+- Fotos de produto/promoção são tratadas no aparelho: até 640 px no maior lado, recodificadas em WebP/JPEG, sem metadados. São aceitas JPG, PNG, WebP, AVIF, GIF e BMP; SVG e outros arquivos são recusados.
+- No servidor, `POST /fotos` aceita apenas imagens (multer, até 15 MB) e armazena em `server/uploads/`.
+- A localização da loja fica apenas no navegador (`ferragem-loja-v2`) e não entra no backup. Para sincronizar localização na nuvem, é preciso enviar as coordenadas pelo endpoint de sincronização (pendente).
+
+## PWA / instalação no celular
+
+A pasta `web/` contém os cinco arquivos da versão instalável (HTML, ícones 192/512, manifest, service worker com versão hash).
+
+```powershell
+npm.cmd run preview
+```
+
+Abra `http://127.0.0.1:8741/` no Chrome/Edge e instale pelo navegador.
+
+No celular (ou para notificações/localização reais), a pasta `web/` precisa estar em um endereço HTTPS estável acessível pelo aparelho. No Android, use "Instalar" do navegador. No iPhone, use **Compartilhar → Adicionar à Tela de Início** no Safari. O primeiro acesso prepara a interface para reabertura offline. O arquivo HTML aberto diretamente (`file://`) não oferece instalação web nem service worker, e notificações e localização costumam ficar bloqueadas ou indisponíveis conforme o navegador. A entrega é local, sem hospedagem ou publicação em lojas.
+
+O app é PWA (progressive web app): funciona off-line, instala no celular, mas não é empacotado como APK/IPA nativo. Para publicar em lojas de aplicativos, é preciso envolvê-lo em um wrapper nativo (Capacitor/Cordova) — ainda não feito (pendente).
+
+## Scripts de teste (qualidade e segurança)
+
+Estes scripts validam o servidor quando ele está rodando:
+
+```powershell
+# Teste de carga: 1, 10, 100 e 1000 clientes simultâneos
+SENHA_LOJA=sua-senha node scripts/teste-carga.js [BASE_URL]
+
+# Simulação de ataque de hacker: brute force, rotas sem token, dados malformados,
+# XSS, path traversal, upload de arquivo não-imagem
+SENHA_LOJA=sua-senha node scripts/ataque-hacker.js [BASE_URL]
+```
+
+O teste de carga reporta sucessos, erros, taxa de erro, p95/p99 e req/s. O ataque hacker verifica rate limit (429), acesso não autorizado (401/403), validação de entrada (400/422/500), XSS e traversal.
+
+## Testes
+
+```powershell
+npm.cmd test
+```
+
+- `tests/modelo.test.js` — cálculos e validações (centavos, clientes, lançamentos, produtos, promoções)
+- `tests/avisos.test.js` — avisos e localização
+- `tests/seguranca.test.js` — credenciais, integridade, isolamento, estornos, Pix
+- `tests/navegador.test.js` — telas, instalação web, impressão, teclado, larguras 320–1440 px, prévia em iframe, restauração
+
+Defina `CHROME_PATH` para usar o Edge. `FERRAGEM_WEBKIT=1` testa com WebKit do Playwright. `FERRAGEM_EVIDENCIAS` indica pasta opcional para capturas.
+
 ## Primeiro acesso da loja
 
 1. Faça a configuração em particular, antes de entregar o aparelho a qualquer pessoa. Informe o nome da loja e o local de atendimento que devem constar nos recibos. Escolha uma senha exclusiva de pelo menos **12 caracteres**. Não há senha inicial de fábrica.
@@ -18,9 +182,9 @@ O painel bloqueia após **5 minutos** sem uso. A consulta, a assinatura e a exib
 ## Compras, pagamentos e contestações
 
 | Situação | Procedimento no balcão |
-| --- | --- |
+|----------|------------------------|
 | O cliente vai comprar no fiado | Abra a ficha, toque em **Anotar compra**, descreva os itens, confira o preço e escolha **Pedir assinatura**. O painel fica bloqueado. O cliente lê o nome, a loja, a data, os itens e o total, assina, digita a própria senha e confirma o aceite. Quando ele devolver o aparelho, confira a operação e autorize com a senha da loja. Espere o comprovante aparecer antes de considerar a compra registrada. |
-| O cliente está pagando | Em **Receber pagamento**, informe o valor e a forma. Confira a entrada do dinheiro. A pessoa que recebeu pela loja informa seu nome, assina e confirma o valor com a senha da loja. O recibo dá quitação da quantia registrada. Um pagamento parcial pode deixar saldo em aberto. Confira o aviso antes de gerar crédito. |
+| O cliente está pagando | Em **Registrar recebimento**, informe o valor e a forma. Confira a entrada do dinheiro. A pessoa que recebeu pela loja informa seu nome, assina e confirma o valor com a senha da loja. O recibo dá quitação da quantia registrada. Um pagamento parcial pode deixar saldo em aberto. Confira o aviso antes de gerar crédito. |
 | “Já paguei” | Em **Fiado → Conferir comprovante**, informe o número e, se possível, o valor da via. Confira se é um **pagamento**, se pertence ao titular, a data, a forma e eventual estorno. Um pagamento já registrado não deve ser lançado de novo. Sem via, confira a ficha e o caixa ou banco antes de decidir. A ausência de registro, por si só, não resolve a divergência. |
 | “Não fiz essa compra” | Abra a linha no extrato. Confira a descrição, o valor, a data, o nome usado na época, o aceite e a assinatura. Entregue a via ao titular. Ouça a contestação e confira também os documentos da venda. Uma ficha antiga pode conter registros sem assinatura. |
 | Houve um erro | Abra a linha e escolha **Estornar lançamento**. Confira a referência e o saldo previsto, identifique o responsável, informe o motivo e autorize. O estorno integral aparece em uma nova linha e o original continua marcado como estornado. Se necessário, faça um novo lançamento, com nova assinatura. O app não movimenta dinheiro no banco. |
@@ -101,25 +265,11 @@ Este é um resumo técnico, não um parecer jurídico; antes de operar com dados
 
 Referências para orientar os procedimentos: [Código Civil, arts. 319 e 320](https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm#art319), [MP 2.200-2/2001, art. 10](https://www.planalto.gov.br/ccivil_03/mpv/antigas_2001/2200-2.htm#art10), [LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) e [Código de Defesa do Consumidor](https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm).
 
-## Versão web instalável (PWA)
-
-A pasta [web/](web/) contém os cinco arquivos da versão instalável. Para conferir no próprio computador com Node.js 22 ou mais recente, execute na pasta `app-ferragem`:
-
-```powershell
-npm.cmd run preview
-```
-
-Abra [http://127.0.0.1:8741/](http://127.0.0.1:8741/) no Chrome ou no Edge em uma janela comum. O servidor de teste aceita conexões apenas deste computador. Use a opção de instalação do navegador ou **Preferências → Instalar neste aparelho** quando aparecer. Para encerrar o servidor, pressione `Ctrl+C`. O service worker mantém a interface disponível offline e, ao tocar em um aviso, foca a janela aberta do app ou abre a versão instalável.
-
-Para instalar em um celular (ou usar notificações e localização), a pasta `web/` precisa estar em um endereço HTTPS estável e acessível pelo aparelho. No Android, use a opção de instalar do navegador. No iPhone, use **Compartilhar → Adicionar à Tela de Início** no Safari. O primeiro acesso prepara a interface para reabertura offline. O arquivo HTML aberto diretamente (`file://`) não oferece instalação web nem service worker, e notificações e localização costumam ficar bloqueadas ou indisponíveis conforme o navegador. A entrega é local, sem hospedagem ou publicação em lojas.
-
-Em visualizações embutidas como a prévia de arquivos do OpenCode, os botões de salvar e a tecla Enter funcionam sem o envio nativo de formulários, inclusive ao salvar fotos. A impressão e o download de arquivos pelo app ficam desativados na prévia embutida. Para uso real, abra o HTML diretamente no Chrome ou no Edge ou use a versão web em uma origem exclusiva e confiável. Verifique se a tela pede senha após recarregar. Caso uma versão antiga continue aberta, conclua seu atendimento, feche as abas antigas e reabra o app.
-
 ## Manutenção
 
 Edite `src/` e gere os arquivos de entrega novamente. `modelo.js` calcula em centavos e valida as listas de clientes, lançamentos, produtos e promoções. `seguranca.js` usa Web Crypto, PBKDF2-SHA-256 com 600.000 iterações e sal aleatório por senha, AES-GCM de 256 bits e ECDSA P-256. `cofre.js` separa os extratos e o painel, abre os formatos `Ferragem/cofre/3` e `Ferragem/backup/3` e confere as cópias. `armazenamento.js` usa uma única escrita na chave `ferragem-app-v2` e preserva `ferragem-app-v1`.
 
-`comprovantes.js` vincula as declarações ao conteúdo emitido. Preserve os textos e a ordem dos campos assinados ao evoluir o formato: alterações exigem compatibilidade com as versões anteriores. `assinatura.js`, `balcao.js`, `atendimento.js` e `app.js` tratam do desenho, das confirmações e das sessões. `avisos.js`, `fotos.js`, `telas.js`, `formularios.js` e `interface.js` completam a interface. O `sw.js` trata a abertura offline e o toque nos avisos.
+`sincronizacao.js` conecta o frontend ao servidor de nuvem (login, pull, push, envio de fotos). `comprovantes.js` vincula as declarações ao conteúdo emitido. Preserve os textos e a ordem dos campos assinados ao evoluir o formato: alterações exigem compatibilidade com as versões anteriores. `assinatura.js`, `balcao.js`, `atendimento.js` e `app.js` tratam do desenho, das confirmações e das sessões. `avisos.js`, `fotos.js`, `telas.js`, `formularios.js` e `interface.js` completam a interface. O `sw.js` trata a abertura offline e o toque nos avisos.
 
 Na pasta `app-ferragem`, com Node.js 22+ e Chrome instalado:
 
@@ -133,3 +283,43 @@ npm.cmd test
 O build atualiza `../App Ferragem - revisado.html` e `web/`. Os testes usam perfis temporários e dados fictícios. `tests/modelo.test.js` cobre cálculos e validações, `tests/avisos.test.js` cobre avisos e localização, `tests/seguranca.test.js` cobre credenciais, integridade, isolamento, estornos e Pix. `tests/navegador.test.js` percorre as telas, a instalação web, a impressão, o teclado, as larguras de 320 a 1440 px, a prévia em iframe sem `allow-forms`, a restauração e a conferência de cópias. Os avisos usam permissões e localização simuladas.
 
 Para usar o Edge, defina `CHROME_PATH` com o caminho do executável. Para testes complementares com o WebKit do Playwright já instalado, use `FERRAGEM_WEBKIT=1` e selecione casos que não dependam de PDF ou do protocolo de depuração do Chromium. `FERRAGEM_EVIDENCIAS` indica uma pasta opcional para capturas de teste. A licença SIL Open Font License 1.1 da fonte DM Sans acompanha os dois HTMLs gerados.
+
+## Segurança (checklist antes de qualquer commit)
+
+- [ ] Nenhum segredo hardcoded (API keys, senhas, tokens) — `SENHA_LOJA` vem só de variável de ambiente
+- [ ] Todos os inputs de usuário validados
+- [ ] Rate limiting em todos os endpoints
+- [ ] XSS prevenido (HTML sanitizado)
+- [ ] Erros não vazam dados sensíveis
+- [ ] `server/.env` está no `.gitignore`
+- [ ] `SENHA_EXEMPLO = "Marina na demo"` em `src/seguranca.js` é usado **apenas** para validação negativa, nunca é credencial ativa nem gravada no cofre/backup
+
+## Git / hospedagem
+
+O repositório remoto é `https://github.com/Daniellllllll1/FerragemAPP.git` (está vazio). Para subir todo o código:
+
+```powershell
+git init
+git add .
+git commit -m "feat: versão 3 com servidor de nuvem, sincronização, auditoria e push"
+git remote add origin https://github.com/Daniellllllll1/FerragemAPP.git
+git push -u origin master
+```
+
+O branch local é `master` (não `main`). Não commite `server/.env` nem senhas reais.
+
+## Trabalhos sugeridos (próximos passos)
+
+1. Completar o `git push` para o GitHub.
+2. Criar `server/.env` com `SENHA_LOJA` real (ou passar via env ao iniciar).
+3. Tela de login do atendente no frontend.
+4. Envio de eventos de auditoria do frontend ao editar fichas.
+5. Relatório PDF de contas a receber e vendas.
+6. Conexão WebSocket do frontend (`/sincronizar-ws`) para sincronização em tempo real.
+7. Envio de localização na sincronização (coordenadas da loja na nuvem).
+8. Empacotar PWA como app nativo (Capacitor/Cordova) para lojas de aplicativo.
+9. Rodar scripts de teste de carga e ataque hacker com servidor ao ar na nuvem.
+
+## Licença
+
+A fonte DM Sans está sob SIL Open Font License 1.1. O restante do código é do projeto; usar nos projetos do usuário e de seus clientes, não revender nem publicar os prompts de terceiros.
