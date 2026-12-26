@@ -43,7 +43,8 @@ export function rodape(ui) {
     ? `<span>${i("info", 16)}Os exemplos não alteram a sua caderneta.</span>`
     : `<span>${i("local", 16)}Dados salvos só neste navegador</span>
        ${ui.aba === "backup" ? "" : botao("ajuda-backup", "Como proteger meus dados", null, "texto")}
-       ${botao("relatorios", "Relatórios", null, "texto")}`;
+       ${botao("relatorios", "Relatórios", null, "texto")}
+       ${botao("configurar-servidor", "Servidor da nuvem", null, "texto")}`;
 }
 
 function hojePorExtenso() {

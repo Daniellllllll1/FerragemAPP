@@ -1367,6 +1367,22 @@ async function enviarFolha(form) {
         }
         break;
       }
+      case "configurar-servidor": {
+        const url = form.elements.url?.value?.trim();
+        if (!url) throw new ErroCampo("url", "Informe a URL do servidor.");
+        try {
+          configurarServidor(url);
+          carregarConfiguracao();
+          ui.configurado = estaConfigurado();
+          desconectarWebSocket();
+          conectarWebSocket();
+          fechar();
+          notificar("Servidor da nuvem configurado.");
+        } catch (erro) {
+          erroForm(form, erro);
+        }
+        break;
+      }
       case "download": await baixarAutorizado(form, operacao.tipo); break;
       case "senha-copia": {
         const senha = lerSegredo(form, "senhaCopia");
@@ -1638,6 +1654,7 @@ document.addEventListener("click", evento => {
       focarAcao("privacidade");
       break;
     case "preferencias": abrir("preferencias", preferencias(ui, Boolean(conviteInstalacao))); break;
+    case "configurar-servidor": abrirConfigurarServidor(); break;
     case "avisos": abrirAvisos(); break;
     case "usar-localizacao": usarLocalizacaoDoAparelho(bot); break;
     case "ver-exemplo": case "entrar-exemplo": abrirDemo(true); break;
@@ -1998,6 +2015,25 @@ async function abrirCadastroAtendente() {
     </form>
   `;
   abrir("cadastro-atendente", html, { tipo: "cadastro-atendente" });
+}
+
+function abrirConfigurarServidor() {
+  const urlAtual = obterUrlServidor() || "";
+  const html = `
+    <form id="form-configurar-servidor" novalidate>
+      <h2 id="titulo-folha">Servidor da nuvem</h2>
+      <p>Informe o endereco do servidor de nuvem da Ferragem (ex: https://iotjddwazrmtcgouqqob.supabase.co). Os dados da caderneta sao enviados e baixados deste servidor automaticamente.</p>
+      <label>
+        URL do servidor
+        <input type="url" name="url" required ${urlAtual ? `value="${esc(urlAtual)}"` : ""} placeholder="https://seu-servidor.com">
+      </label>
+      <div class="botoes">
+        <button type="button" data-acao="cancelar">Cancelar</button>
+        <button type="submit">Salvar servidor</button>
+      </div>
+    </form>
+  `;
+  abrir("configurar-servidor", html, { tipo: "configurar-servidor" });
 }
 
 conectarWebSocket();
