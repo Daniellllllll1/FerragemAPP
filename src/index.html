@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Caderneta de fiado, produtos e promoções da ferragem. Os registros ficam neste navegador.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{hash}}'; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; worker-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <link rel="icon" href="{{favicon}}" type="image/svg+xml">
+  {{instalacao}}
+  <title>Ferragem · Caderneta de fiado</title>
+  <style>/*{{css}}*/</style>
+</head>
+<body>
+  {{arte}}
+  <a href="#principal" class="pular">Pular para o conteúdo</a>
+  <header class="cabecalho">
+    <div class="limite cabecalho-conteudo">
+      <button type="button" class="marca" data-acao="inicio" aria-label="Ferragem, início">
+        <img src="{{favicon}}" alt="" width="36" height="36">Ferragem
+      </button>
+      <nav id="areas" aria-label="Seções"></nav>
+      <div id="acoes-topo"></div>
+    </div>
+  </header>
+  <div id="avisos"></div>
+  <main id="principal" class="limite" tabindex="-1">
+    <noscript>Ative o JavaScript do navegador para abrir a caderneta.</noscript>
+  </main>
+  <footer id="rodape" class="limite"></footer>
+  <dialog id="folha" aria-labelledby="titulo-folha"></dialog>
+  <div id="impressao" class="so-impressao"></div>
+  <input id="arquivo" type="file" accept=".json,application/json" aria-label="Arquivo de backup" hidden>
+  <input id="verificar-arquivo" type="file" accept=".json,application/json" aria-label="Cópia para conferência" hidden>
+  <div id="retorno" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script>/*{{js}}*/</script>
+</body>
+</html>

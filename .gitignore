@@ -13,7 +13,8 @@ data/
 uploads/
 
 # Build e saída
-*.html
+/*.html
+!src/index.html
 web/
 
 # Process IDs temporários de testes (não commitar)
