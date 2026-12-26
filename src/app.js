@@ -16,7 +16,7 @@ import {
   lerNovaSenha, lerSegredo, podeRestaurar, prepararEntrega, prepararEstorno, prepararRecebimento,
 } from "./atendimento.js";
 import {
-  acessoLoja, acessoTitular, alterarSenhaLoja, assinarCompra, autorizarEntrega, confirmarDownload, confirmarEstorno,
+  acessoTitular, alterarSenhaLoja, assinarCompra, autorizarEntrega, confirmarDownload, confirmarEstorno,
   confirmarPagamento, dadosLoja, documento, escolherSenhaCliente, guardarRecuperacao, localizarRecibo, pedirSenhaCopia, resultadoCopia,
 } from "./balcao.js";
 import {
@@ -202,8 +202,7 @@ function renderizar(inicio = false) {
   document.body.classList.toggle("sem-painel", !interno);
   document.body.classList.toggle("entrega", emEntrega);
   el("#areas").innerHTML = interno ? navegacao(ui) : "";
-  el("#acoes-topo").innerHTML = interno ? acoesTopo(ui)
-    : semBanco || emEntrega ? "" : botao("modo", "Entrar como dono", "cadeado", "secundario");
+  el("#acoes-topo").innerHTML = interno ? acoesTopo(ui) : "";
   el("#avisos").innerHTML = avisos(ui);
   principal.innerHTML = semBanco ? bloqueio(banco) : emEntrega
     ? `<h1 class="aguardando" tabindex="-1">${i("cadeado")} ${ui.demo ? "Demonstração" : "Painel bloqueado"}</h1>`
@@ -368,15 +367,6 @@ function trocarModo() {
   const previa = !ui.previa;
   if (ui.demo) {
     mudarSessao({ previa, admin: previa ? null : demonstracao, demo: demonstracao });
-  } else if (!painel && !ui.previa) {
-    // Ainda não há painel aberto: permite o dono digitar a senha da loja.
-    el("#areas").innerHTML = "";
-    el("#acoes-topo").innerHTML = "";
-    el("#avisos").innerHTML = "";
-    principal.innerHTML = acessoLoja(banco.tipo);
-    el("#rodape").innerHTML = "";
-    document.body.classList.toggle("sem-painel", true);
-    return;
   } else {
     if (previa) canal?.postMessage("bloquear");
     bloquear("", previa);
