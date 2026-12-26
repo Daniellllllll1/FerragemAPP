@@ -11,7 +11,8 @@
     "lint": "biome lint src tests build.mjs previa.mjs",
     "preview": "node previa.mjs",
     "test": "node --test tests/modelo.test.js tests/avisos.test.js tests/seguranca.test.js tests/navegador.test.js",
-    "server": "node server/index.js"
+    "server": "node server/index.js",
+    "start": "node server/index.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
