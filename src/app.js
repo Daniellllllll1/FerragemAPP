@@ -37,6 +37,9 @@ import {
   promocoesAtivas, promocoesPendentes, resumoPromocao, salvarAvisos, salvarLoja, validarLoja,
 } from "./avisos.js";
 
+const CHAVE_CODIGO_CLIENTE = "ferragem-codigo-cliente-v3";
+const CHAVE_ULTIMO_CLIENTE = "ferragem-ultimo-cliente-v3";
+
 const el = seletor => document.querySelector(seletor);
 const principal = el("#principal");
 const folha = el("#folha");
@@ -101,6 +104,9 @@ function normalizarAba() {
   if (!painel && !ui.previa) ui.aba = "fiado";
   if (ui.previa && !["fiado", "promo"].includes(ui.aba)) ui.aba = ui.aba === "prod" ? "promo" : "fiado";
   if (ui.previa) ui.clienteId = ui.aba === "fiado" ? titular() : null;
+  if (!painel && !ui.previa && !ui.clienteId) {
+    try { ui.clienteId = localStorage.getItem(CHAVE_ULTIMO_CLIENTE) || null; } catch {}
+  }
 }
 
 function aindaAtivo(versao, operacao) {
@@ -248,6 +254,7 @@ function abrirFicha(id) {
   ultimaLista = { id, y: window.scrollY, limite: ui.limite };
   ui.clienteId = id;
   ui.limite = 50;
+  try { localStorage.setItem(CHAVE_ULTIMO_CLIENTE, id); } catch {}
   memorizarRota();
   renderizar(true);
 }
@@ -1157,7 +1164,10 @@ async function enviarPrincipal(form) {
       const conta = ui.demo ? await consultarExemplo(demonstracao, codigo, senha)
         : await comTentativa("cliente", () => abrirConta(banco.pacote, codigo, senha));
       validarEtapa(versao, null);
-      if (form.isConnected) mudarSessao({ conta, previa: true, demo: demonstracao });
+      if (form.isConnected) {
+        try { localStorage.setItem(CHAVE_CODIGO_CLIENTE, codigo); } catch { /* sem armazenamento */ }
+        mudarSessao({ conta, previa: true, demo: demonstracao });
+      }
     }
   } catch (erro) {
     if (form.isConnected && versao === sessao) erroForm(form, erro);
@@ -1630,6 +1640,8 @@ document.addEventListener("click", evento => {
   if (folha.open && !folha.contains(bot)) return;
   if (!gerais.has(acao)) {
     if (emEntrega || (!painel && !permitidasSemPainel.has(acao))) return;
+    // Cliente na área do cliente não pode tentar acessar o painel da loja.
+    if (acao === "modo" && ui.previa && !painel) return;
     if (bot.form?.hasAttribute("aria-busy")) return;
   }
   // No WebKit, tocar num botão nem sempre o focaliza. Dar ao diálogo um

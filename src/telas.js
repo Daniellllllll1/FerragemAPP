@@ -22,7 +22,7 @@ export function navegacao(ui) {
 
 export function acoesTopo(ui) {
   const trocar = ui.previa
-    ? `<button type="button" class="botao modo" data-acao="modo" aria-label="Voltar ao painel da loja">${i("voltar", 18)}<span class="modo-longo">Voltar ao painel</span><span class="modo-curto" aria-hidden="true">Painel</span></button>`
+    ? ""
     : `<button type="button" class="botao modo" data-acao="modo" aria-label="Ver como cliente">${i("pessoa", 18)}<span class="modo-longo">Ver como cliente</span><span class="modo-curto" aria-hidden="true">Cliente</span></button>`;
   const sino = ui.demo ? "" : iconeBotao("avisos", ui.previa ? "Avisos e notificações" : "Localização e avisos da loja", "sino");
   const bloquear = ui.previa || ui.demo ? "" : iconeBotao("bloquear", "Bloquear painel", "cadeado");
@@ -344,13 +344,14 @@ function minhaConta(ui) {
   const exemplo = ui.demo
     ? `<div class="conta-exemplo"><small>Exemplo da demonstração</small>${botao("entrar-exemplo", "Entrar como Marina Rocha (4821)", "pessoa", "secundario")}</div>`
     : `<div class="conta-exemplo"><small>Quer conhecer o app sem mexer na caderneta?</small>${botao("ver-exemplo", "Abrir exemplo com o código 4821", "demo", "texto")}</div>`;
+  const codigoSalvo = localStorage.getItem("ferragem-codigo-cliente-v3") ?? "";
   return `<section class="painel consulta-codigo">
     ${arte("caderneta")}
     <h1 tabindex="-1">Minha conta</h1>
     <p>Use seu código e sua senha para ver o saldo e os comprovantes.</p>
     <form id="consulta" novalidate autocomplete="off">
       <label class="campo" for="codigo-consulta">Código do cliente</label>
-      <input id="codigo-consulta" name="codigo" required autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="erro-consulta dica-codigo">
+      <input id="codigo-consulta" name="codigo" required autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="erro-consulta dica-codigo" value="${esc(codigoSalvo)}">
       <label class="campo" for="senha-consulta">Senha do cliente</label>
       <input id="senha-consulta" name="senhaCliente" type="password" maxlength="128" required autocomplete="off" aria-describedby="erro-consulta dica-codigo">
       <small id="dica-codigo">${ui.demo ? `Exemplo de Marina: 4821 · senha ${esc(ui.senhaExemplo)}.` : "Para criar ou redefinir a senha, fale com a loja no balcão. Não salve a senha neste aparelho."}</small>
