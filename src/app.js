@@ -5,7 +5,7 @@ import {
   atualizar, anexarLancamento, chaveCodigo, decimal, hoje, indice, lerBackup, montarCSV, montarRelatorioEstoque, montarRelatorioFiado, montarRelatorioVendas, ordenarNome, reordenar as reordenarDados, remover, validar, vazio,
 } from "./modelo.js";
 import { botao, esc, i } from "./interface.js";
-import { acoesTopo, avisos, bloqueio, completarExtrato, listaAtual, navegacao, rodape, tela } from "./telas.js";
+import { acoesTopo, avisos, bloqueio, completarExtrato, listaAtual, minhaConta, navegacao, rodape, tela } from "./telas.js";
 import {
   aplicarFoto, atualizarPrevisao, avisoArquivo, avisoFoto, confirmarExclusao, configurarAvisos, configurarLoja,
   copiarProdutoParaPromocao, editor, ErroCampo, gerarCodigo, lerRegistro, preferencias, restauracao, selecionarProduto,
@@ -203,11 +203,11 @@ function renderizar(inicio = false) {
   document.body.classList.toggle("entrega", emEntrega);
   el("#areas").innerHTML = interno ? navegacao(ui) : "";
   el("#acoes-topo").innerHTML = interno ? acoesTopo(ui)
-    : semBanco || emEntrega ? "" : botao("modo", "Área do cliente", "pessoa", "secundario");
+    : semBanco || emEntrega ? "" : botao("modo", "Entrar como dono", "cadeado", "secundario");
   el("#avisos").innerHTML = avisos(ui);
   principal.innerHTML = semBanco ? bloqueio(banco) : emEntrega
     ? `<h1 class="aguardando" tabindex="-1">${i("cadeado")} ${ui.demo ? "Demonstração" : "Painel bloqueado"}</h1>`
-    : interno ? tela(contexto()) : acessoLoja(banco.tipo, avisoEntrada);
+    : interno ? tela(contexto()) : minhaConta(ui);
   el("#rodape").innerHTML = interno ? rodape(ui) : "";
   const secao = { fiado: ui.previa ? "Minha conta" : "Caderneta de fiado", prod: "Produtos", promo: "Promoções", backup: "Backup" };
   document.title = `Ferragem · ${secao[ui.aba] ?? "Caderneta"}`;
@@ -368,6 +368,15 @@ function trocarModo() {
   const previa = !ui.previa;
   if (ui.demo) {
     mudarSessao({ previa, admin: previa ? null : demonstracao, demo: demonstracao });
+  } else if (!painel && !ui.previa) {
+    // Ainda não há painel aberto: permite o dono digitar a senha da loja.
+    el("#areas").innerHTML = "";
+    el("#acoes-topo").innerHTML = "";
+    el("#avisos").innerHTML = "";
+    principal.innerHTML = acessoLoja(banco.tipo);
+    el("#rodape").innerHTML = "";
+    document.body.classList.toggle("sem-painel", true);
+    return;
   } else {
     if (previa) canal?.postMessage("bloquear");
     bloquear("", previa);
@@ -1157,10 +1166,20 @@ async function enviarPrincipal(form) {
     else if (form.id === "consulta" && ui.previa && !consulta) {
       const codigo = chaveCodigo(form.elements.codigo.value);
       if (!codigo) throw new ErroCampo("codigo", "Digite seu código de cliente.");
-      if (!ui.demo && codigo === "4821" && !form.elements.senhaCliente.value) {
+      const senha = lerSegredo(form, "senhaCliente");
+      if (codigo === "admin") {
+        const chave = await comTentativa("loja", () => conferirSenhaLoja(banco.pacote, senha));
+        const admin = await abrirComChave(banco.pacote, chave);
+        validarEtapa(versao, null);
+        if (form.isConnected) {
+          try { localStorage.setItem(CHAVE_CODIGO_CLIENTE, codigo); } catch { /* sem armazenamento */ }
+          mudarSessao({ admin });
+        }
+        return;
+      }
+      if (!ui.demo && codigo === "4821" && !senha) {
         throw new ErroCampo("senhaCliente", "Digite a senha da conta ou use o botão de exemplo de Marina abaixo.");
       }
-      const senha = lerSegredo(form, "senhaCliente");
       const conta = ui.demo ? await consultarExemplo(demonstracao, codigo, senha)
         : await comTentativa("cliente", () => abrirConta(banco.pacote, codigo, senha));
       validarEtapa(versao, null);
@@ -1652,7 +1671,6 @@ document.addEventListener("click", evento => {
       break;
     case "aba": mudarAba(id); break;
     case "modo": trocarModo(); break;
-      break;
     case "abrir": abrirFicha(id); break;
     case "voltar":
       if (ultimaLista && rotas.get(history.state?.ficha) === ui.clienteId) history.back();

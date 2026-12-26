@@ -340,7 +340,7 @@ function resultados(ctx) {
   return `<div id="resultados">${listaAtual(ctx)}</div>`;
 }
 
-function minhaConta(ui) {
+export function minhaConta(ui) {
   const exemplo = ui.demo
     ? `<div class="conta-exemplo"><small>Exemplo da demonstração</small>${botao("entrar-exemplo", "Entrar como Marina Rocha (4821)", "pessoa", "secundario")}</div>`
     : `<div class="conta-exemplo"><small>Quer conhecer o app sem mexer na caderneta?</small>${botao("ver-exemplo", "Abrir exemplo com o código 4821", "demo", "texto")}</div>`;
