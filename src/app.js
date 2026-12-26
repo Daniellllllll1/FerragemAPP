@@ -1158,12 +1158,24 @@ async function enviarPrincipal(form) {
       if (!codigo) throw new ErroCampo("codigo", "Digite seu código de cliente.");
       const senha = lerSegredo(form, "senhaCliente");
       if (codigo === "admin") {
-        const chave = await comTentativa("loja", () => conferirSenhaLoja(banco.pacote, senha));
-        const admin = await abrirComChave(banco.pacote, chave);
+        if (banco.tipo === "cofre") {
+          const chave = await comTentativa("loja", () => conferirSenhaLoja(banco.pacote, senha));
+          const admin = await abrirComChave(banco.pacote, chave);
+          validarEtapa(versao, null);
+          if (form.isConnected) {
+            try { localStorage.setItem(CHAVE_CODIGO_CLIENTE, codigo); } catch { /* sem armazenamento */ }
+            mudarSessao({ admin });
+          }
+          return;
+        }
+        if (banco.tipo === "erro") throw new Error("Não foi possível ler a caderneta salva.");
+        // Primeira vez: cria a caderneta com a senha da loja digitada.
+        const base = banco.tipo === "anterior" ? lerBackup(banco.bruto) : vazio();
+        const criada = await criarCofre(base, { nome: "Ferragem", local: "" }, senha);
         validarEtapa(versao, null);
         if (form.isConnected) {
           try { localStorage.setItem(CHAVE_CODIGO_CLIENTE, codigo); } catch { /* sem armazenamento */ }
-          mudarSessao({ admin });
+          await apresentarChave(criada, senha, versao, null);
         }
         return;
       }
