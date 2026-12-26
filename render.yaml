@@ -1,0 +1,41 @@
+# Render — deploy da Ferragem (frontend estático + servidor de nuvem)
+# Crie estes dois serviços no Render conectando este repositório.
+# Variáveis de ambiente obrigatórias no serviço do servidor:
+#   SENHA_LOJA = senha forte da loja (mesma usada no app)
+#   URL_FRONTEND = URL do frontend (ex: https://seu-frontend.onrender.com)
+
+services:
+  # ---------------------------------------------------------------------------
+  # Servidor de nuvem (Node.js/Express) — sincronização, fotos, auditoria, WS
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: ferragem-servidor
+    env: node
+    region: ohio
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SENHA_LOJA
+        sync: false
+      - key: URL_FRONTEND
+        sync: false
+      - key: PORTA
+        value: 3333
+
+  # ---------------------------------------------------------------------------
+  # Frontend estático (SPA) — app da ferragem no navegador / PWA
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: ferragem-app
+    env: static
+    region: ohio
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: web
+    envVars:
+      - key: NODE_VERSION
+        value: 22
