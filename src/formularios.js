@@ -328,7 +328,7 @@ export function lerRegistro(form, ctx, operacao) {
   if (form.elements.repetido.required && !form.elements.repetido.checked) {
     throw new ErroCampo("repetido", "Já há um lançamento desse valor hoje. Confira para evitar duplicação.");
   }
-  return { clienteId: ctx.ui.clienteId, tipo, valor: total / 100, desc, data: hoje() };
+  return { id, clienteId: ctx.ui.clienteId, tipo, valor: total / 100, desc, data: hoje() };
 }
 
 export function confirmarExclusao(ctx, { registro, lista }) {
@@ -433,6 +433,13 @@ export function preferencias(ui, podeInstalar) {
       ${botao("avisos", ui.previa ? "Configurar meus avisos" : "Localização e avisos da loja", "sino", "secundario")}
     </section>`}
     ${ui.previa ? "" : exemplos}
+    <section><h3>Atendente da loja (nuvem)</h3>
+      <p>O atendente usa sua própria senha para acessar a caderneta na nuvem. Apenas o dono pode cadastrar novos atendentes.</p>
+      <div class="acoes-protecao">
+        ${botao("login-atendente", "Entrar como atendente", "pessoa", "secundario")}
+        ${!ui.demo ? botao("cadastrar-atendente", "Cadastrar novo atendente", "usuario-adicionar", "secundario") : ""}
+      </div>
+    </section>
     ${podeInstalar ? botao("instalar", "Instalar neste aparelho", "baixar", "secundario") : ""}`;
   return dialogo("Preferências", conteudo, "", { cancelar: "Concluir" });
 }

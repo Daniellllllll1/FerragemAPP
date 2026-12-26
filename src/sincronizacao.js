@@ -4,11 +4,13 @@
 // push (envia para a nuvem) e upload de fotos. Autenticado por token da loja.
 
 const CHAVE_TOKEN = "ferragem-token-v3";
+const CHAVE_TIPO = "ferragem-tipo-v3";
 const CHAVE_URL = "ferragem-url-v3";
 const CHAVE_ULTIMO_SYNC = "ferragem-sync-v3";
 
 let urlServidor = "";
 let token = null;
+let tipo = null; // "dono" | "atendente"
 let sincronizando = false;
 let ultimaSincronizacao = 0;
 let listeners = [];
@@ -20,16 +22,15 @@ function guardarPreferencia(chave, valor) {
   try { localStorage.setItem(chave, valor); return true; } catch { return false; }
 }
 
-function configurarServidor(url, senhaLoja) {
+function configurarServidor(url) {
   urlServidor = url.replace(/\/$/, "");
-  token = senhaLoja;
   guardarPreferencia(CHAVE_URL, urlServidor);
-  guardarPreferencia(CHAVE_TOKEN, token);
 }
 
 function carregarConfiguracao() {
   urlServidor = lerPreferencia(CHAVE_URL) || "";
   token = lerPreferencia(CHAVE_TOKEN) || null;
+  tipo = lerPreferencia(CHAVE_TIPO) || null;
 }
 
 async function requisicao(caminho, metodo = "GET", corpo = null) {
@@ -46,7 +47,8 @@ async function requisicao(caminho, metodo = "GET", corpo = null) {
   return resposta.json();
 }
 
-async function login(senhaLoja) {
+// Login do dono da loja (senha da loja, rota /login)
+async function loginDono(senhaLoja) {
   if (!urlServidor) throw new Error("Servidor não configurado.");
   const resposta = await fetch(`${urlServidor}/login`, {
     method: "POST",
@@ -56,8 +58,41 @@ async function login(senhaLoja) {
   if (!resposta.ok) throw new Error("Senha da loja incorreta.");
   const dados = await resposta.json();
   token = dados.dados.token;
+  tipo = "dono";
   guardarPreferencia(CHAVE_TOKEN, token);
-  return token;
+  guardarPreferencia(CHAVE_TIPO, tipo);
+  return { token, tipo };
+}
+
+// Define o token de um atendente já cadastrado (senha do atendente)
+function loginAtendente(senhaAtendente) {
+  if (!urlServidor) throw new Error("Servidor não configurado.");
+  token = senhaAtendente;
+  tipo = "atendente";
+  guardarPreferencia(CHAVE_TOKEN, token);
+  guardarPreferencia(CHAVE_TIPO, tipo);
+  return { token, tipo };
+}
+
+// Cadastra um novo atendente (requer autenticação de dono)
+async function cadastrarAtendente(senha, nome) {
+  if (!token) throw new Error("Faça login como dono primeiro.");
+  if (tipo !== "dono") throw new Error("Apenas o dono pode cadastrar atendentes.");
+  const resposta = await fetch(`${urlServidor}/usuarios`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ senha, nome }),
+  });
+  if (!resposta.ok) throw new Error(resposta.erro || "Falha ao cadastrar atendente.");
+  const dados = await resposta.json();
+  return dados.dados;
+}
+
+function obterTipo() {
+  return tipo;
 }
 
 // Push: envia os dados do navegador para a nuvem
@@ -124,6 +159,14 @@ function estaConfigurado() {
   return Boolean(urlServidor && token);
 }
 
+function obterToken() {
+  return token;
+}
+
+function obterUrlServidor() {
+  return urlServidor;
+}
+
 function tempoDesdeUltimoSync() {
   return ultimaSincronizacao || 0;
 }
@@ -131,7 +174,13 @@ function tempoDesdeUltimoSync() {
 export {
   configurarServidor,
   carregarConfiguracao,
-  login,
+  loginDono as login,
+  loginDono,
+  loginAtendente,
+  cadastrarAtendente,
+  obterTipo,
+  obterToken,
+  obterUrlServidor,
   puxar,
   enviar,
   enviarFoto,

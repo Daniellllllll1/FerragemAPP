@@ -137,6 +137,14 @@ export function remover(dados, lista, id) {
   return { ...dados, [lista]: dados[lista].filter(item => item.id !== id) };
 }
 
+// Acrescenta um novo lançamento (por exemplo, um pagamento registrado fora do
+// app) sem tocar no histórico já gravado. A validação completa ocorre ao salvar.
+export function anexarLancamento(dados, item) {
+  const itens = dados.lanc.slice();
+  itens.push(item);
+  return { ...dados, lanc: itens };
+}
+
 function campo(valor, nome, obrigatorio = false) {
   if ((valor === null || valor === undefined) && !obrigatorio) return "";
   if (typeof valor !== "string" || (obrigatorio && !valor.trim()) || valor.includes("\0")) {
@@ -205,7 +213,7 @@ export function validar(base, protegida = false) {
     // precisa poder ser corrigida.
     if (!estorno) soma += emCentavos(valor);
     if (soma > limite) throw new Error("A soma dos lançamentos excede o limite da caderneta.");
-    const item = { clienteId: l.clienteId, tipo: l.tipo, valor, desc: campo(l.desc, "descrição"), data: l.data };
+    const item = { clienteId: l.clienteId, tipo: l.tipo, valor, desc: campo(l.desc, "descrição"), data: l.data, ...(l.numero ? { numero: l.numero } : {}) };
     const antes = saldos.get(l.clienteId) ?? 0;
     if (estorno) {
       const original = anteriores.get(l.estornoDe);
@@ -231,7 +239,9 @@ export function validar(base, protegida = false) {
       }
       numeros.add(numero);
       item.comprovante = l.comprovante;
-    } else if (numeros.size) {
+    } else if (numeros.size && l.tipo !== "pag") {
+      // Um pagamento registrado depois de compras com comprovante é uma
+      // quitação corrente, não um registro antigo reinserido no histórico.
       throw new Error("Um registro antigo não pode ser acrescentado depois de um comprovante.");
     }
     anteriores.set(l.id, item);
@@ -300,4 +310,60 @@ export function montarCSV(dados) {
   }
   const aspas = valor => `"${valor.replaceAll('"', '""')}"`;
   return `\uFEFF${linhas.map(l => l.map(aspas).join(";")).join("\r\n")}`;
+}
+
+// Relatório de vendas: lançamentos de tipo "compra" (fiado registrado).
+export function montarRelatorioVendas(dados) {
+  const aspas = valor => `"${String(valor).replaceAll('"', '""')}"`;
+  const linhas = [["Data", "Cliente", "Valor (R$)", "Descricao"]];
+  for (const l of dados.lanc) {
+    if (l.tipo !== "compra") continue;
+    const cliente = dados.clientes.find(c => c.id === l.clienteId);
+    linhas.push([
+      l.data ?? "",
+      protegerNome(cliente?.nome ?? ""),
+      decimal(l.valor ?? 0),
+      protegerTexto(l.desc ?? ""),
+    ]);
+  }
+  return `\uFEFF${linhas.map(l => l.map(aspas).join(";")).join("\r\n")}`;
+}
+
+// Relatório de contas a receber: clientes com saldo em aberto.
+export function montarRelatorioFiado(dados) {
+  const ix = indice(dados);
+  const aspas = valor => `"${String(valor).replaceAll('"', '""')}"`;
+  const linhas = [["Cliente", "Telefone", "Saldo (R$)", "Ultimo lancamento"]];
+  let total = 0;
+  for (const c of dados.clientes) {
+    const conta = ix.contas.get(c.id);
+    if (conta.saldo > 0) {
+      total += conta.saldo;
+      linhas.push([protegerNome(c.nome), protegerTexto(c.tel ?? ""), decimal(conta.saldo), conta.ultima]);
+    }
+  }
+  linhas.push(["Total a receber", "", decimal(total), ""]);
+  return `\uFEFF${linhas.map(l => l.map(aspas).join(";")).join("\r\n")}`;
+}
+
+// Relatório de estoque: catálogo de produtos com preços de tabela.
+export function montarRelatorioEstoque(dados) {
+  const aspas = valor => `"${String(valor).replaceAll('"', '""')}"`;
+  const linhas = [["Produto", "Categoria", "Preco (R$)", "Valor total (R$)"]];
+  let total = 0;
+  for (const p of [...dados.prod].sort(ordenarNome)) {
+    const preco = p.preco ?? 0;
+    total += preco;
+    linhas.push([protegerNome(p.nome), p.cat ?? "", decimal(preco), decimal(preco)]);
+  }
+  linhas.push(["Total do catalogo (preço de tabela)", "", decimal(total), ""]);
+  return `\uFEFF${linhas.map(l => l.map(aspas).join(";")).join("\r\n")}`;
+}
+
+function protegerNome(texto) {
+  return /^[\s\uFEFF]*[=+\-@]/u.test(texto) ? `'${texto}` : texto;
+}
+
+function protegerTexto(texto) {
+  return String(texto).replaceAll('"', '""');
 }

@@ -16,6 +16,9 @@ uploads/
 *.html
 web/
 
+# Process IDs temporários de testes (não commitar)
+*.pid
+
 # Logs
 *.log
 npm-debug.log*

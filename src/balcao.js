@@ -179,6 +179,8 @@ export function documento(ctx, item, { conferindo = false, somenteVia = false } 
   const situacao = estorno ? `<div class="aviso-estorno"><strong>Estornado integralmente</strong>
     <p>${esc(estorno.desc)} · ${horarioLocal(estorno.comprovante)}<br>${esc(estorno.comprovante.numero)}</p></div>` : "";
   const demo = ui.demo ? '<strong class="marca-demo">DEMONSTRAÇÃO · SEM VALOR</strong>' : "";
+  const numeroVia = c?.numero ?? item.numero;
+  const temVia = Boolean(c || numeroVia);
   const via = c ? `<article class="via" data-via>${demo}
     <div class="titulo-via"><h3>${tipo}</h3><span>${esc(c.numero)}</span></div>
     ${situacao}
@@ -199,6 +201,14 @@ export function documento(ctx, item, { conferindo = false, somenteVia = false } 
       <small>${esc(compra ? c.nome : c.responsavel)}</small></div>` : ""}
     <div class="selo-recibo">${i("escudo", 17)}${compra ? "Senha do cliente e selo da loja conferidos" : "Confirmado pela loja · selo local verificado"}</div>
     <small>${compra ? "Esta compra não comprova pagamento. " : ""}Horário do aparelho. Confira a situação pelo número no balcão. Este comprovante não substitui a nota fiscal.</small>
+  </article>` : temVia ? `<article class="via" data-via>${demo}
+    <div class="titulo-via"><h3>${tipo}</h3><span>${esc(numeroVia)}</span></div>
+    <div class="valor-documento"><small>Valor recebido</small>
+      <strong>${moeda(emCentavos(item.valor))}</strong></div>
+    <dl class="detalhes">
+      ${item.desc ? linha("Referência", item.desc) : ""}
+    </dl>
+    <p>Pagamento registrado na caderneta. Confira a situação pelo número no balcão.</small>
   </article>` : `<div class="via">${demo}${situacao}<h3>Lançamento anterior</h3>
     <p>${esc(dados.clientes.find(c => c.id === item.clienteId)?.nome)}</p>
     <p>${tituloTipo(item.tipo)} de ${moeda(emCentavos(item.valor))} · ${dataCurta(item.data)}</p>
@@ -217,10 +227,12 @@ export function documento(ctx, item, { conferindo = false, somenteVia = false } 
     c ? "Imprimir / salvar PDF" : "", { cancelar: "Concluir" });
 }
 
-export function confirmarDownload(csv) {
-  return dialogo(csv ? "Baixar planilha" : "Baixar backup protegido",
-    `<p>${csv ? "A planilha ficará sem senha e contém dados pessoais. Guarde-a em local privado." : "A cópia inclui fichas, acessos e comprovantes. Para abri-la, guarde a senha da loja usada hoje, mesmo se mudar a senha depois."}</p>
-    ${senhaCampo("senhaLoja", "Senha da loja")}`, csv ? "Baixar CSV" : "Baixar backup");
+export function confirmarDownload(tipo) {
+  const vendas = tipo === "vendas";
+  const planilha = tipo === "csv" || tipo === "fiado" || tipo === "estoque";
+  return dialogo(vendas ? "Baixar relatório de vendas" : planilha ? "Baixar planilha" : "Baixar backup protegido",
+    `<p>${vendas ? "O relatório lista os fiados registrados (vendas a receber). Ele não tem senha e contém dados pessoais: guarde-o em local privado." : planilha ? "A planilha ficará sem senha e contém dados pessoais. Guarde-a em local privado." : "A cópia inclui fichas, acessos e comprovantes. Para abri-la, guarde a senha da loja usada hoje, mesmo se mudar a senha depois."}</p>
+    ${senhaCampo("senhaLoja", "Senha da loja")}`, vendas ? "Baixar relatório" : planilha ? "Baixar CSV" : "Baixar backup");
 }
 
 export function pedirSenhaCopia(conferir = false) {

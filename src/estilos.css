@@ -1049,6 +1049,38 @@ dialog[open] { animation: abrir .18s var(--easing); }
   .corpo-folha { padding-block: 16px; }
   .erro { max-height: 20vh; overflow: auto; font-size: .8125rem; padding: 8px; margin-bottom: 8px; }
 }
+/* Relatórios: telas de vendas, fiado e estoque, e impressão/salvar PDF. */
+.grelha-relatorio {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--controle);
+  overflow: hidden;
+  margin-top: 10px;
+}
+.linha-relatorio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) max-content max-content;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--linha);
+  font-size: .9375rem;
+  align-items: baseline;
+}
+.linha-relatorio:last-child { border-bottom: none; }
+.linha-relatorio.total {
+  border-top: 2px solid var(--tinta);
+  font-weight: 600;
+  background: var(--relevo);
+}
+.linha-relatorio .valor {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.linha-relatorio small { color: var(--apoio); font-weight: 400; }
+
 @media (prefers-reduced-motion: reduce) {
   dialog[open] { animation: none; }
   button { transition: none; }

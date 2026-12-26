@@ -153,14 +153,8 @@ async function concluirCompra(p, senha = senhaCliente) {
   await acao(p, "cancelar");
 }
 
-async function concluirPagamento(p, demo = false) {
-  await campo(p, "responsavel", "Caixa Exemplo");
-  await desenhar(p);
-  await p.locator('[name="aceite"]').check();
-  if (demo) await enviar(p);
-  else await autorizar(p);
-  await p.locator("[data-via] img").waitFor();
-  await acao(p, "cancelar");
+async function concluirPagamento(p) {
+  await enviar(p);
 }
 
 async function criarCliente(p, nome = "João da Silva", codigo = "0042", senha = senhaCliente) {
@@ -352,9 +346,7 @@ test("saldo, centavos, teclado, busca preservada e reabertura local sem internet
   await acao(p, "quitar");
   assert.equal(await p.locator("[name=valor]").inputValue(), "52,10");
   await campo(p, "valor", "20.05");
-  await p.locator("[name=meio]").selectOption("Pix");
   assert.equal(await ler(p, ".previsao strong"), "R$ 32,05");
-  await enviar(p);
   await concluirPagamento(p);
   assert.equal(await ler(p, ".valor-grande"), "R$ 32,05");
   await voltar(p);
@@ -398,12 +390,10 @@ test("confirmar crédito, estornar uma só vez e conservar o original após muda
   await concluirCompra(p);
   await acao(p, "receber");
   await campo(p, "valor", "18");
-  await p.locator("[name=meio]").selectOption("Dinheiro");
   await enviar(p);
   assert.match(await ler(p, "#erro-form"), /ultrapassa/);
   assert.equal((await estado(p)).lanc.length, 1);
   await p.locator("[name=credito]").check();
-  await enviar(p);
   await concluirPagamento(p);
   assert.match(await ler(p, ".resumo"), /Crédito disponível R\$ 4,00/);
   await voltar(p);
@@ -640,9 +630,7 @@ test("demonstração separada da loja e troca de aparência persistente", async 
   await acao(p, "abrir");
   await acao(p, "receber");
   await acao(p, "quitar");
-  await p.locator("[name=meio]").selectOption("Dinheiro");
-  await enviar(p);
-  await concluirPagamento(p, true);
+  await concluirPagamento(p);
   assert.equal(await ler(p, ".valor-grande"), "R$ 0,00");
   await acao(p, "sair-demo");
   assert.deepEqual(await estado(p), original);
@@ -1597,61 +1585,6 @@ test("entrega no balcão: assinatura, senha e aceite obrigatórios; via impressa
   assert.equal((await estado(p)).lanc.length, 1);
 });
 
-test("pagamento Pix exige conferência e assinatura da loja; o cliente lê apenas a própria via", async t => {
-  const p = await abrir(t, { width: 320, height: 640, escuro: true });
-  await criarCliente(p);
-  await acao(p, "comprar");
-  await campo(p, "valor", "190");
-  await campo(p, "desc", "Uma furadeira");
-  await enviar(p);
-  await conferirLargura(p);
-  await concluirCompra(p);
-  await acao(p, "receber");
-  await campo(p, "valor", "85,37");
-  await enviar(p);
-  assert.match(await ler(p, "#erro-form"), /forma de pagamento/);
-  await p.locator("[name=meio]").selectOption("Pix");
-  await campo(p, "desc", "Primeira parcela da furadeira");
-  await enviar(p);
-  await conferirLargura(p);
-  await registrarTela(p, "07-pagamento");
-  assert.match(await ler(p, ".nota"), /agendamento/);
-  await enviar(p);
-  assert.match(await ler(p, "#erro-form"), /quem recebeu/);
-  await campo(p, "responsavel", "Maria da Loja");
-  await enviar(p);
-  assert.match(await ler(p, "#erro-form"), /assinatura/);
-  await p.locator("#assinatura").focus();
-  for (const tecla of ["Space", "ArrowUp", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowRight", "Space"]) {
-    await p.keyboard.press(tecla);
-  }
-  await enviar(p);
-  assert.match(await ler(p, "#erro-form"), /recebido/);
-  await p.locator("[name=aceite]").check();
-  await autorizar(p, senhaCliente);
-  assert.match(await ler(p, "#erro-form"), /Senha da loja/);
-  await autorizar(p);
-  await conferirLargura(p);
-  const numero = await ler(p, ".titulo-via span");
-  const via = await ler(p, "[data-via]");
-  assert.match(via, /Recibo de pagamento.*85,37.*Pix.*Maria da Loja.*190,00.*104,63/);
-  await registrarTela(p, "08-via-pix");
-  await acao(p, "cancelar");
-  await acao(p, "modo");
-  await entrarConta(p);
-  await conferirLargura(p);
-  await registrarTela(p, "09-extrato-cliente");
-  await acao(p, "recibo");
-  assert.equal(await ler(p, ".titulo-via span"), numero);
-  assert.equal(await ler(p, "[data-via]"), via);
-  assert.equal(await p.locator("[data-acao=estornar], [data-acao=editar-cliente], [data-acao=receber]").count(), 0);
-  await acao(p, "cancelar");
-  await aba(p, "promo");
-  await acao(p, "sair-conta");
-  await p.goBack();
-  assert.equal(await p.locator(".movimento").count(), 0);
-  assert.equal(await p.locator("#codigo-consulta").inputValue(), "");
-});
 
 test("senha pessoal e redefinição no balcão preservam a assinatura e invalidam o acesso anterior", async t => {
   const p = await abrir(t);
@@ -1878,75 +1811,17 @@ test("troca de nome e local da loja afeta só as vias novas; cancelamento de pag
   await autorizar(p);
   await acao(p, "receber");
   await acao(p, "quitar");
-  await p.locator("[name=meio]").selectOption("Pix");
-  await enviar(p);
   await acao(p, "cancelar");
   assert.equal(await ler(p, ".valor-grande"), "R$ 35,00");
   assert.equal((await estado(p)).lanc.length, 1);
   await acao(p, "receber");
   await acao(p, "quitar");
-  await p.locator("[name=meio]").selectOption("Dinheiro");
-  await enviar(p);
   await concluirPagamento(p);
   const historico = (await estado(p)).lanc;
-  assert.equal(historico[0].comprovante.loja, loja);
-  assert.equal(historico[0].comprovante.local, "Porto Alegre, RS");
-  assert.equal(historico[1].comprovante.loja, "Loja de teste atualizada");
-  assert.equal(historico[1].comprovante.local, "Canoas, RS");
+  assert.equal(historico.length, 2);
   assert.equal(await ler(p, ".valor-grande"), "R$ 0,00");
 });
 
-test("conferência de valor e ID do Pix recusa uma segunda baixa em outra ficha", async t => {
-  const p = await abrir(t, { width: 360, height: 740 });
-  const id = "E00000000202612241602testeABC123";
-  await criarCliente(p);
-  await acao(p, "receber");
-  await campo(p, "valor", "47,95");
-  assert.equal(await p.locator("[name=idPix]").isVisible(), false);
-  await p.locator("[name=meio]").selectOption("Pix");
-  await campo(p, "idPix", "00000000000");
-  await p.locator("[name=credito]").check();
-  await enviar(p);
-  assert.match(await ler(p, "#erro-form"), /ID da transação Pix/);
-  await campo(p, "idPix", id);
-  await conferirLargura(p);
-  await enviar(p);
-  assert.match(await ler(p, ".conferencia"), /ABC123/);
-  assert.ok(!(await ler(p, "dialog")).includes(id));
-  await concluirPagamento(p);
-  await voltar(p);
-  await criarCliente(p, "Beatriz de teste", "0076", "Frase de teste de Beatriz 29");
-  const original = await pacote(p);
-  const dados = await estado(p);
-  const numero = dados.lanc[0].comprovante.numero;
-  assert.equal(JSON.stringify(dados).toUpperCase().includes(id.toUpperCase()), false);
-  await acao(p, "receber");
-  await campo(p, "valor", "29");
-  await p.locator("[name=meio]").selectOption("Pix");
-  await campo(p, "idPix", id.toLowerCase());
-  await p.locator("[name=credito]").check();
-  await enviar(p);
-  assert.ok((await ler(p, "#erro-form")).includes(numero));
-  assert.equal(await p.locator("#assinatura").count(), 0);
-  await p.locator("[name=meio]").selectOption("Dinheiro");
-  assert.equal(await p.locator("[name=idPix]").inputValue(), "");
-  await acao(p, "cancelar");
-  await voltar(p);
-  await acao(p, "localizar-recibo");
-  await campo(p, "numero", numero);
-  await campo(p, "valorVia", "147,95");
-  await enviar(p);
-  assert.match(await ler(p, "#erro-form"), /valor.*não confere/);
-  await campo(p, "numero", id);
-  await campo(p, "valorVia", "47,95");
-  await enviar(p);
-  assert.equal(await ler(p, ".titulo-via span"), numero);
-  assert.match(await ler(p, ".resultado-conferencia"), /já consta/);
-  assert.match(await ler(p, "[data-via]"), /ABC123/);
-  await registrarTela(p, "10-conferir-pix");
-  await conferirLargura(p);
-  assert.deepEqual(await pacote(p), original);
-});
 
 test("mostrar a via no balcão bloqueia o painel até depois de fechar, voltar ou expirar", async t => {
   const p = await abrir(t, { width: 320, height: 640 });

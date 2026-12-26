@@ -13,7 +13,7 @@
  *
  * Afected API: GET /status (sem auth), POST /sincronizar (com Bearer token).
  * Data schemas:
- *   - POST /sincronizar body: { lancamentos: [{ id, clienteId, tipo, valor, data, desc }] }
+ *   - POST /sincronizar body: { dados: { clientes: [], lanc: [{ id, clienteId, tipo, valor, data, desc }], prod: [], promo: [] }, versao: 0 }
  *   - POST /login body: { senha } -> resposta { token }
  *   - GET /status resposta: { ok: true, sincronizacao: true, ... }
  *
@@ -38,8 +38,9 @@ async function requisicao(caminho, metodo = "GET", corpo = null) {
       headers: {},
     };
     if (token) opcoes.headers["Authorization"] = `Bearer ${token}`;
+    let json = null;
     if (corpo) {
-      const json = JSON.stringify(corpo);
+      json = JSON.stringify(corpo);
       opcoes.headers["Content-Type"] = "application/json";
       opcoes.headers["Content-Length"] = Buffer.byteLength(json);
     }
@@ -71,12 +72,13 @@ async function login() {
   const r = await requisicao("/login", "POST", { senha: SENHA_LOJA });
   if (r.status !== 200) throw new Error(`Login falhou: ${r.status} ${r.corpo}`);
   const json = JSON.parse(r.corpo);
-  token = json.token;
+  token = json.dados?.token ?? json.token;
   return token;
 }
 
 async function niveisConcorrencia() {
-  const niveis = [1, 10, 100, 1000];
+  const nivelUnico = Number(process.argv[3]);
+  const niveis = nivelUnico ? [nivelUnico] : [1, 10, 100, 1000];
   const resultados = [];
 
   for (const concorrencia of niveis) {
@@ -96,7 +98,7 @@ async function niveisConcorrencia() {
     const inicio = performance.now();
     const promessas = [];
     for (let i = 0; i < totalRequisicoes; i++) {
-      promessas.push(requisicao("/sincronizar", "POST", { lancamentos: [lancamentos[i]] }));
+      promessas.push(requisicao("/sincronizar", "POST", { dados: { clientes: [], lanc: [lancamentos[i]], prod: [], promo: [] }, versao: 0 }));
     }
     const respostas = await Promise.all(promessas);
     const duracaoTotal = performance.now() - inicio;

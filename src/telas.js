@@ -42,7 +42,8 @@ export function rodape(ui) {
   return ui.demo
     ? `<span>${i("info", 16)}Os exemplos não alteram a sua caderneta.</span>`
     : `<span>${i("local", 16)}Dados salvos só neste navegador</span>
-       ${ui.aba === "backup" ? "" : botao("ajuda-backup", "Como proteger meus dados", null, "texto")}`;
+       ${ui.aba === "backup" ? "" : botao("ajuda-backup", "Como proteger meus dados", null, "texto")}
+       ${botao("relatorios", "Relatórios", null, "texto")}`;
 }
 
 function hojePorExtenso() {
@@ -390,6 +391,11 @@ function backup({ ui, dados, tamanho }) {
           <h2>Planilha do fiado</h2>
           <p>O CSV contém nome, telefone e saldo em texto aberto. Ele não serve para restaurar os lançamentos.</p>
           ${ui.demo ? "" : botao("csv", "Baixar planilha", "planilha", "secundario")}
+        </section>
+        <section>
+          <h2>Relatório de vendas</h2>
+          <p>Lista os fiados registrados (tipo compra), com data, cliente, valor e descrição. Não serve para restaurar os lançamentos.</p>
+          ${ui.demo ? "" : botao("vendas", "Baixar relatório", "vendas", "secundario")}
         </section>
       </div>
     </div>`;

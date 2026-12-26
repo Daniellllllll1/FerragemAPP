@@ -42,7 +42,7 @@ export async function localizarComprovante(dados, emissor, busca, valor = "") {
   return registro;
 }
 
-function numero(tipo) {
+export function numero(tipo) {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
   return `${tituloTipo(tipo)[0]}-${hex.match(/.{4}/g).join("-")}`;
@@ -67,7 +67,7 @@ export function prepararLancamento({
       numero: numero(tipo), quando: data.toISOString(), fuso: data.getTimezoneOffset(), antes,
       nome: cliente.nome, loja: loja.nome, local: loja.local, assinatura, responsavel: responsavel.trim(), meio,
       ...(pix ? { pix } : {}),
-      referencia: estorno ? original.comprovante?.numero ?? `Anterior: ${original.id}` : "",
+      referencia: estorno ? original.comprovante?.numero ?? original.numero ?? `Anterior: ${original.id}` : "",
       publica: "", aceite: "", selo: "",
     },
   };

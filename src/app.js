@@ -2,7 +2,7 @@ import {
   abrirBanco, APARENCIA, CHAVE, guardarPreferencia, preferencia, PRIVACIDADE,
 } from "./armazenamento.js";
 import {
-  atualizar, chaveCodigo, decimal, hoje, indice, lerBackup, montarCSV, reordenar as reordenarDados, remover, validar, vazio,
+  atualizar, anexarLancamento, chaveCodigo, decimal, hoje, indice, lerBackup, montarCSV, montarRelatorioEstoque, montarRelatorioFiado, montarRelatorioVendas, ordenarNome, reordenar as reordenarDados, remover, validar, vazio,
 } from "./modelo.js";
 import { botao, esc, i } from "./interface.js";
 import { acoesTopo, avisos, bloqueio, completarExtrato, listaAtual, navegacao, rodape, tela } from "./telas.js";
@@ -23,12 +23,14 @@ import {
   abrirCofre, abrirComChave, abrirConta, abrirCopia, compararCopia, conferirSenhaLoja, COPIA, criarCofre, criarCopia, identificarLoja,
   lacrar, trocarProtecao,
 } from "./cofre.js";
-import { localizarComprovante } from "./comprovantes.js";
+import { localizarComprovante, numero } from "./comprovantes.js";
 import { comTentativa, SENHA_EXEMPLO } from "./seguranca.js";
 import { prepararFoto } from "./fotos.js";
 import {
-  configurarServidor, carregarConfiguracao, login, enviar, puxar, sincronizar as syncNuvem,
-  enviarFoto as enviarFotoNuvem, onSincronizacao, estaConfigurado,
+  configurarServidor, carregarConfiguracao, login, loginAtendente, cadastrarAtendente, obterTipo,
+  obterToken, obterUrlServidor,
+  enviar, puxar, sincronizar as syncNuvem, enviarFoto as enviarFotoNuvem,
+  onSincronizacao, estaConfigurado,
 } from "./sincronizacao.js";
 import {
   assinaturaPromocao, avisosPadrao, COOLDOWN_PROXIMIDADE, distanciaMetros, formatarDistancia, lerAvisos, lerLoja, lojaPadrao, normalizarAvisos,
@@ -60,6 +62,7 @@ let dia = hoje();
 let ix = indice(banco.publica, dia);
 let dialogo = null;
 let cadastroAnterior = null;
+let relatorioHtmlAtual = "";
 let conviteInstalacao = null;
 let ultimaNotificacao;
 let ultimaLista = null;
@@ -133,6 +136,26 @@ async function persistir(proxima, versao, operacao, conferir = false) {
   }
 }
 
+async function registrarAuditoria(acao, alvo, idAlvo, detalhes) {
+  if (!estaConfigurado() || ui.demo) return;
+  try {
+    const resposta = await fetch(`${obterUrlServidor()}/auditoria`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${obterToken()}`,
+      },
+      body: JSON.stringify({ acao, alvo, idAlvo, detalhes }),
+    });
+    if (!resposta.ok) {
+      // Falha de auditoria não impede o uso local.
+      return;
+    }
+  } catch {
+    // Ignora erros de rede na auditoria.
+  }
+}
+
 async function salvar(base, loja = painel?.loja, conferir = false) {
   if (!painel || ui.previa) throw new Error("Entre no painel para alterar a caderneta.");
   const versao = sessao;
@@ -142,7 +165,9 @@ async function salvar(base, loja = painel?.loja, conferir = false) {
   painel = proxima;
   ix = indice(painel.dados);
   if (!ui.demo && estaConfigurado()) {
-    syncNuvem(proxima.dados).catch(() => {
+    syncNuvem(proxima.dados).then(() => {
+      registrarAuditoria("salvar", "caderneta", painel?.loja?.nome ?? "desconhecida", { versao: proxima.versao });
+    }).catch(() => {
       // Falha de rede não impede o uso local; tenta de novo na próxima gravação.
     });
   }
@@ -512,12 +537,15 @@ async function gravarEdicao(form, operacao) {
   if (lista === "lanc") {
     const cliente = clienteAtual();
     if (item.tipo === "compra") return entregar("compra", cliente, item);
-    // Pagamento registrado fora do app: apenas grava o lançamento sem processar meio/comprovante.
+    // Pagamento registrado fora do app: grava o lançamento com um número de
+    // recibo estável para permitir conferência de via e estorno depois.
+    const lancamento = item.tipo === "pag" ? { ...item, numero: numero("pag") } : item;
     const versao = sessao;
     const atual = dialogo;
     if (form.querySelector('[data-foto-editor][aria-busy="true"]')) throw new Error("Aguarde o processamento da foto.");
-    await salvar(atualizar(dados(), lista, item));
+    await salvar(anexarLancamento(dados(), lancamento));
     if (!aindaAtivo(versao, atual)) return;
+    renderizar();
     fechar();
     notificar("Lançamento registrado");
     return;
@@ -1138,18 +1166,120 @@ async function enviarPrincipal(form) {
   }
 }
 
-async function baixarAutorizado(form, csv) {
+async function baixarAutorizado(form, tipo) {
   const senha = form.elements.senhaLoja.value;
   const versao = sessao;
   const operacao = dialogo;
   await autorizarLoja(form, versao, operacao);
-  const conteudo = csv ? montarCSV(painel.dados) : JSON.stringify(await criarCopia(painel, senha));
+  let conteudo;
+  if (tipo === "vendas") conteudo = montarRelatorioVendas(painel.dados);
+  else if (tipo === "fiado") conteudo = montarRelatorioFiado(painel.dados);
+  else if (tipo === "estoque") conteudo = montarRelatorioEstoque(painel.dados);
+  else if (tipo === "csv") conteudo = montarCSV(painel.dados);
+  else conteudo = JSON.stringify(await criarCopia(painel, senha));
   validarEtapa(versao, operacao);
   if (window.top !== window.self) {
     throw new Error("Para baixar a cópia, abra o app diretamente no navegador, fora da prévia.");
   }
-  baixar(csv ? "csv" : "json", conteudo);
+  baixar(tipo === "json" ? "json" : "csv", conteudo, tipo === "json" ? "backup-ferragem" : tipo);
   fechar();
+}
+
+// ---------------------------------------------------------------------------
+// Relatórios: visualização na tela e impressão / salvar como PDF.
+// ---------------------------------------------------------------------------
+
+function relatorioVendas(dados) {
+  const estornos = new Set(dados.lanc.filter(l => l.tipo === "estorno").map(l => l.estornoDe));
+  const itens = [];
+  let total = 0, recebido = 0;
+  for (const l of dados.lanc) {
+    if (l.tipo !== "compra") continue;
+    const cliente = dados.clientes.find(c => c.id === l.clienteId);
+    const valor = l.valor ?? 0;
+    total += valor;
+    itens.push({ data: l.data ?? "", cliente: cliente?.nome ?? "", valor, desc: l.desc ?? "" });
+  }
+  for (const l of dados.lanc) {
+    if (l.tipo === "pag" && !estornos.has(l.id)) recebido += l.valor ?? 0;
+  }
+  const linhas = itens.sort((a, b) => b.data.localeCompare(a.data)).map(item =>
+    `<div class="linha-relatorio"><div>${item.data} · ${esc(item.cliente)}</div><div class="valor">${decimal(item.valor)}</div><div>${esc(item.desc)}</div></div>`
+  ).join("");
+  return `
+    <div class="linha-relatorio total"><div>Total de vendas</div><div class="valor">${decimal(total)}</div><div>${itens.length} lançamento(s)</div></div>
+    <div class="linha-relatorio"><div>Recebido</div><div class="valor">${decimal(recebido)}</div><div></div></div>
+    <div class="linha-relatorio"><div>Pendente</div><div class="valor">${decimal(total - recebido)}</div><div></div></div>
+    <h3 class="so-impressao">Itens</h3>
+    <div class="grelha-relatorio">${linhas || "<div class='linha-relatorio'><div>Sem vendas no período.</div><div class='valor'></div><div></div></div>"}</div>
+  `;
+}
+
+function relatorioFiado(dados) {
+  const itens = [];
+  let total = 0;
+  for (const c of dados.clientes) {
+    const conta = ix.contas.get(c.id);
+    if (conta && conta.saldo > 0) {
+      total += conta.saldo;
+      itens.push({ nome: c.nome, telefone: c.tel ?? "", saldo: conta.saldo, ultima: conta.ultima });
+    }
+  }
+  itens.sort(ordenarNome);
+  const linhas = itens.map(item =>
+    `<div class="linha-relatorio"><div>${esc(item.nome)}<small>${item.telefone ? ` · ${esc(item.telefone)}` : ""}</small></div><div class="valor">${decimal(item.saldo)}</div><div>${item.ultima ? dataCurta(item.ultima) : "—"}</div></div>`
+  ).join("");
+  return `
+    <div class="linha-relatorio total"><div>Total a receber</div><div class="valor">${decimal(total)}</div><div>${itens.length} cliente(s)</div></div>
+    <div class="grelha-relatorio">${linhas || "<div class='linha-relatorio'><div>Nenhuma conta em aberto.</div><div class='valor'></div><div></div></div>"}</div>
+  `;
+}
+
+function relatorioEstoque(dados) {
+  const itens = [...dados.prod].sort(ordenarNome);
+  let total = 0;
+  const linhas = itens.map(p => {
+    const preco = p.preco ?? 0;
+    total += preco;
+    return `<div class="linha-relatorio"><div>${esc(p.nome)}<small>${p.cat ? ` · ${esc(p.cat)}` : ""}</small></div><div class="valor">${decimal(preco)}</div><div>${decimal(preco)}</div></div>`;
+  }).join("");
+  return `
+    <div class="linha-relatorio total"><div>Valor do catálogo (preço de tabela)</div><div class="valor">${decimal(total)}</div><div>${itens.length} produto(s)</div></div>
+    <div class="grelha-relatorio">${linhas || "<div class='linha-relatorio'><div>Nenhum produto cadastrado.</div><div class='valor'></div><div></div></div>"}</div>
+  `;
+}
+
+const titulosRelatorio = { vendas: "Relatório de vendas", fiado: "Contas a receber (fiado)", estoque: "Relatório de estoque" };
+const conteudoRelatorio = { vendas: relatorioVendas, fiado: relatorioFiado, estoque: relatorioEstoque };
+
+function abrirRelatorios(tipo) {
+  if (!painel) return;
+  const gerar = conteudoRelatorio[tipo];
+  if (!gerar) return;
+  relatorioHtmlAtual = gerar(painel.dados);
+  abrir("relatorios", `
+    <form id="form-relatorios" novalidate>
+      <h2 id="titulo-folha">${titulosRelatorio[tipo]}</h2>
+      <p class="so-impressao">Ferragem · ${hoje()}</p>
+      <div class="grelha-relatorio">${relatorioHtmlAtual}</div>
+      <div class="botoes">
+        <button type="button" data-acao="cancelar">Fechar</button>
+        <button type="button" data-acao="imprimir-relatorio">Imprimir / salvar PDF</button>
+      </div>
+    </form>
+  `, { tipo: "relatorios" });
+}
+
+function imprimirRelatorio(conteudo) {
+  if (window.top !== window.self) {
+    notificar("Abra o aplicativo diretamente no navegador para imprimir ou salvar PDF.");
+    return;
+  }
+  const alvo = el("#impressao");
+  alvo.replaceChildren();
+  alvo.insertAdjacentHTML("afterbegin", conteudo);
+  window.print();
+  alvo.replaceChildren();
 }
 
 async function enviarFolha(form) {
@@ -1210,7 +1340,34 @@ async function enviarFolha(form) {
         mostrarRecibo(registro, true);
         break;
       }
-      case "download": await baixarAutorizado(form, operacao.csv); break;
+      case "login-atendente": {
+        const senha = form.elements.senha?.value?.trim();
+        if (!senha) throw new ErroCampo("senha", "Informe a senha do atendente.");
+        try {
+          loginAtendente(senha);
+          desconectarWebSocket();
+          conectarWebSocket();
+          fechar();
+          notificar("Atendente logado com sucesso.");
+        } catch (erro) {
+          erroForm(form, erro);
+        }
+        break;
+      }
+      case "cadastro-atendente": {
+        const nome = form.elements.nome?.value?.trim();
+        const senha = form.elements.senha?.value?.trim();
+        if (!nome || !senha) throw new ErroCampo("nome", "Informe nome e senha do atendente.");
+        try {
+          await cadastrarAtendente(senha, nome);
+          fechar();
+          notificar("Atendente cadastrado com sucesso.");
+        } catch (erro) {
+          erroForm(form, erro);
+        }
+        break;
+      }
+      case "download": await baixarAutorizado(form, operacao.tipo); break;
       case "senha-copia": {
         const senha = lerSegredo(form, "senhaCopia");
         const conteudo = await comTentativa("backup", () => abrirCopia(operacao.copia, senha));
@@ -1375,13 +1532,13 @@ principal.addEventListener("change", evento => {
   }
 });
 
-function baixar(formato, texto) {
-  const csv = formato === "csv";
-  const nome = csv ? "fiado" : "backup-ferragem";
+function baixar(formato, texto, nome) {
+  const csv = formato === "csv" || formato === "vendas";
+  const nomeArquivo = nome || (csv ? "fiado" : "backup-ferragem");
   const tipo = csv ? "text/csv;charset=utf-8" : "application/json;charset=utf-8";
   const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
   const link = document.createElement("a");
-  link.download = `${nome}-${hoje()}.${csv ? "csv" : "json"}`;
+  link.download = `${nomeArquivo}-${hoje()}.${csv ? "csv" : "json"}`;
   link.href = url;
   document.body.append(link);
   link.click();
@@ -1562,7 +1719,19 @@ document.addEventListener("click", evento => {
     case "ajuda-backup": mudarAba("backup"); break;
     case "recarregar": location.reload(); break;
     case "baixar": case "csv":
-      if (!ui.demo) abrir("download", confirmarDownload(acao === "csv"), { csv: acao === "csv" });
+      if (!ui.demo) abrir("download", confirmarDownload("csv"), { tipo: "csv" });
+      break;
+    case "vendas":
+      if (!ui.demo) abrir("download", confirmarDownload("vendas"), { tipo: "vendas" });
+      break;
+    case "fiado": case "estoque":
+      if (!ui.demo) abrir("download", confirmarDownload(acao), { tipo: acao });
+      break;
+    case "relatorios-vendas": case "relatorios-fiado": case "relatorios-estoque":
+      abrirRelatorios(acao.slice("relatorios-".length));
+      break;
+    case "imprimir-relatorio":
+      imprimirRelatorio(relatorioHtmlAtual);
       break;
     case "verificar-copia":
       if (!ui.demo) escolherArquivo(arquivoConferencia);
@@ -1577,6 +1746,8 @@ document.addEventListener("click", evento => {
       }
       break;
     case "imprimir": imprimir(); break;
+    case "login-atendente": abrirLoginAtendente(); break;
+    case "cadastrar-atendente": abrirCadastroAtendente(); break;
     case "novo-cliente": case "editar-cliente": editar("clientes", id); break;
     case "novo-prod": case "editar-prod": editar("prod", id); break;
     case "nova-promo": case "editar-promo": editar("promo", id); break;
@@ -1723,5 +1894,112 @@ setInterval(() => {
     syncNuvem(painel?.dados).catch(() => { /* tenta de novo no próximo ciclo */ });
   }
 }, 120_000);
+
+// ---------------------------------------------------------------------------
+// WebSocket: sincronização em tempo real com o servidor de nuvem.
+// ---------------------------------------------------------------------------
+let socketWs = null;
+
+function conectarWebSocket() {
+  if (!estaConfigurado() || ui.demo) return;
+  const urlWs = obterUrlServidor()
+    .replace(/^http/, "ws")
+    .replace(/\/$/, "") + "/sincronizar-ws?token=" + encodeURIComponent(obterToken());
+  try {
+    socketWs = new WebSocket(urlWs);
+    socketWs.onopen = () => {
+      notificar("Conectado à nuvem em tempo real.");
+    };
+    socketWs.onmessage = evento => {
+      try {
+        const msg = JSON.parse(evento.data);
+        if (msg.tipo === "sincronizado" && msg.lojaHash) {
+          // Aplica a sincronização remota recebida via WebSocket.
+          puxar({ versao: 0 }).then(remotos => {
+            const pacote = banco.pacote;
+            if (pacote && pacote.dados) {
+              pacote.dados.clientes = remotos.clientes || [];
+              pacote.dados.lanc = remotos.lanc || [];
+              pacote.dados.prod = remotos.prod || [];
+              pacote.dados.promo = remotos.promo || [];
+              banco.salvar(pacote);
+              if (painel) painel.dados = pacote.dados;
+              ix = indice(pacote.dados);
+              renderizar();
+              notificar("Caderneta atualizada em tempo real.");
+            }
+          }).catch(() => { /* ignora falha ao aplicar via WebSocket */ });
+        } else if (msg.tipo === "push") {
+          notificar(`${msg.push?.titulo ?? "Aviso"}: ${msg.push?.corpo ?? ""}`);
+        } else if (msg.tipo === "conectado") {
+          ui.configurado = true;
+        }
+      } catch { /* ignora mensagens malformadas */ }
+    };
+    socketWs.onclose = () => {
+      socketWs = null;
+      // Tenta reconectar após 10 segundos.
+      setTimeout(conectarWebSocket, 10_000);
+    };
+    socketWs.onerror = () => {
+      socketWs?.close();
+    };
+  } catch {
+    socketWs = null;
+  }
+}
+
+function desconectarWebSocket() {
+  if (socketWs) {
+    socketWs.close();
+    socketWs = null;
+  }
+}
+
+async function abrirLoginAtendente() {
+  const html = `
+    <form id="form-login-atendente">
+      <h2 id="titulo-folha">Entrar como atendente</h2>
+      <p>Informe a senha do atendente cadastrada pelo dono da loja.</p>
+      <label>
+        Senha do atendente
+        <input type="password" name="senha" required autocomplete="current-password">
+      </label>
+      <div class="botoes">
+        <button type="button" data-acao="cancelar">Cancelar</button>
+        <button type="submit">Entrar como atendente</button>
+      </div>
+    </form>
+  `;
+  abrir("login-atendente", html);
+}
+
+async function abrirCadastroAtendente() {
+  if (obterTipo() !== "dono") {
+    notificar("Apenas o dono pode cadastrar atendentes.");
+    return;
+  }
+  const html = `
+    <form id="form-cadastro-atendente">
+      <h2 id="titulo-folha">Cadastrar atendente</h2>
+      <p>Crie uma conta de atendente para um funcionário da loja.</p>
+      <label>
+        Nome
+        <input type="text" name="nome" required>
+      </label>
+      <label>
+        Senha do atendente
+        <input type="password" name="senha" required autocomplete="new-password">
+      </label>
+      <div class="botoes">
+        <button type="button" data-acao="cancelar">Cancelar</button>
+        <button type="submit">Cadastrar atendente</button>
+      </div>
+    </form>
+  `;
+  abrir("cadastro-atendente", html, { tipo: "cadastro-atendente" });
+}
+
+conectarWebSocket();
 memorizarRota(true);
 renderizar();
