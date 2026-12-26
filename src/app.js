@@ -202,7 +202,7 @@ function renderizar(inicio = false) {
   document.body.classList.toggle("sem-painel", !interno);
   document.body.classList.toggle("entrega", emEntrega);
   el("#areas").innerHTML = interno ? navegacao(ui) : "";
-  el("#acoes-topo").innerHTML = interno ? acoesTopo(ui, painel)
+  el("#acoes-topo").innerHTML = interno ? acoesTopo(ui)
     : semBanco || emEntrega ? "" : botao("modo", "Área do cliente", "pessoa", "secundario");
   el("#avisos").innerHTML = avisos(ui);
   principal.innerHTML = semBanco ? bloqueio(banco) : emEntrega
@@ -1651,12 +1651,7 @@ document.addEventListener("click", evento => {
       else mudarAba("fiado");
       break;
     case "aba": mudarAba(id); break;
-    case "modo":
-      if (ui.previa && painel) {
-        mudarSessao({ previa: false, admin: painel });
-      } else {
-        trocarModo();
-      }
+    case "modo": trocarModo(); break;
       break;
     case "abrir": abrirFicha(id); break;
     case "voltar":
