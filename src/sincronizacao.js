@@ -38,7 +38,7 @@ async function requisicao(caminho, metodo = "GET", corpo = null) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (corpo) headers["Content-Type"] = "application/json";
   const resposta = await fetch(`${urlServidor}${caminho}`, {
-    metodo,
+    method: metodo,
     headers,
     ...(corpo ? { body: JSON.stringify(corpo) } : {}),
   });
@@ -49,7 +49,7 @@ async function requisicao(caminho, metodo = "GET", corpo = null) {
 async function login(senhaLoja) {
   if (!urlServidor) throw new Error("Servidor não configurado.");
   const resposta = await fetch(`${urlServidor}/login`, {
-    metodo: "POST",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ senha: senhaLoja }),
   });
@@ -83,7 +83,7 @@ async function enviarFoto(arquivo) {
   const form = new FormData();
   form.append("foto", arquivo);
   const resposta = await fetch(`${urlServidor}/fotos`, {
-    metodo: "POST",
+    method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form,
   });

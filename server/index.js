@@ -348,7 +348,7 @@ app.post("/push/notificar", autenticar, somenteDono, async (req, res) => {
 const servidorHttp = createServer(app);
 const wss = new WebSocketServer({ server: servidorHttp, path: "/sincronizar-ws" });
 
-wss.on("conexao", (ws, requisicao) => {
+wss.on("connection", (ws, requisicao) => {
   const url = new URL(requisicao.url || "", `http://localhost`);
   const token = url.searchParams.get("token");
   const loja = obterLoja(token);
@@ -358,14 +358,14 @@ wss.on("conexao", (ws, requisicao) => {
   }
   clientesWs.set(ws, { token, tipo: loja.tipo, lojaHash: hash(token) });
   ws.send(JSON.stringify({ tipo: "conectado", lojaHash: hash(token), versao: loja.versao }));
-  ws.on("mensagem", dados => {
+  ws.on("message", dados => {
     try {
       const msg = JSON.parse(dados.toString());
       if (msg.tipo === "ping") ws.send(JSON.stringify({ tipo: "pong", hora: Date.now() }));
     } catch { /* ignora mensagens malformadas */ }
   });
-  ws.on("fechar", () => clientesWs.delete(ws));
-  ws.on("erro", () => clientesWs.delete(ws));
+  ws.on("close", () => clientesWs.delete(ws));
+  ws.on("error", () => clientesWs.delete(ws));
 });
 
 servidorHttp.listen(PORTA, () => {
