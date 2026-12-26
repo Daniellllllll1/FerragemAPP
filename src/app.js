@@ -209,7 +209,7 @@ function renderizar(inicio = false) {
     : interno ? tela(contexto()) : minhaConta(ui);
   el("#rodape").innerHTML = interno ? rodape(ui) : "";
   const secao = { fiado: ui.previa ? "Minha conta" : "Caderneta de fiado", prod: "Produtos", promo: "Promoções", backup: "Backup" };
-  document.title = `Ferragem · ${secao[ui.aba] ?? "Caderneta"}`;
+  document.title = `Ferragem Anschau · ${secao[ui.aba] ?? "Caderneta"}`;
   if (inicio) {
     window.scrollTo(0, 0);
     principal.querySelector("h1")?.focus({ preventScroll: true });
@@ -1157,7 +1157,7 @@ async function enviarPrincipal(form) {
       const codigo = chaveCodigo(form.elements.codigo.value);
       if (!codigo) throw new ErroCampo("codigo", "Digite seu código de cliente.");
       const senha = lerSegredo(form, "senhaCliente");
-      if (codigo === "admin") {
+      if (codigo.toLowerCase() === "admin") {
         if (banco.tipo === "cofre") {
           const chave = await comTentativa("loja", () => conferirSenhaLoja(banco.pacote, senha));
           const admin = await abrirComChave(banco.pacote, chave);
@@ -1291,7 +1291,7 @@ function abrirRelatorios(tipo) {
   abrir("relatorios", `
     <form id="form-relatorios" novalidate>
       <h2 id="titulo-folha">${titulosRelatorio[tipo]}</h2>
-      <p class="so-impressao">Ferragem · ${hoje()}</p>
+      <p class="so-impressao">Ferragem Anschau · ${hoje()}</p>
       <div class="grelha-relatorio">${relatorioHtmlAtual}</div>
       <div class="botoes">
         <button type="button" data-acao="cancelar">Fechar</button>
