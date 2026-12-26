@@ -1640,8 +1640,6 @@ document.addEventListener("click", evento => {
   if (folha.open && !folha.contains(bot)) return;
   if (!gerais.has(acao)) {
     if (emEntrega || (!painel && !permitidasSemPainel.has(acao))) return;
-    // Cliente na área do cliente não pode tentar acessar o painel da loja.
-    if (acao === "modo" && ui.previa && !painel) return;
     if (bot.form?.hasAttribute("aria-busy")) return;
   }
   // No WebKit, tocar num botão nem sempre o focaliza. Dar ao diálogo um

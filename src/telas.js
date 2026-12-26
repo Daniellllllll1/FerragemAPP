@@ -22,7 +22,7 @@ export function navegacao(ui) {
 
 export function acoesTopo(ui) {
   const trocar = ui.previa
-    ? ""
+    ? `<button type="button" class="botao modo" data-acao="modo" aria-label="Voltar ao painel da loja">${i("voltar", 18)}<span class="modo-longo">Voltar ao painel da loja</span><span class="modo-curto" aria-hidden="true">Painel</span></button>`
     : `<button type="button" class="botao modo" data-acao="modo" aria-label="Ver como cliente">${i("pessoa", 18)}<span class="modo-longo">Ver como cliente</span><span class="modo-curto" aria-hidden="true">Cliente</span></button>`;
   const sino = ui.demo ? "" : iconeBotao("avisos", ui.previa ? "Avisos e notificações" : "Localização e avisos da loja", "sino");
   const bloquear = ui.previa || ui.demo ? "" : iconeBotao("bloquear", "Bloquear painel", "cadeado");
