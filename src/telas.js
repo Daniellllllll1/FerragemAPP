@@ -20,10 +20,12 @@ export function navegacao(ui) {
     ${aba === ui.aba ? 'aria-current="page"' : ""}>${i(aba)}${nome}</button>`).join("");
 }
 
-export function acoesTopo(ui) {
-  const trocar = ui.previa
+export function acoesTopo(ui, painel) {
+  const trocar = ui.previa && painel
     ? `<button type="button" class="botao modo" data-acao="modo" aria-label="Voltar ao painel da loja">${i("voltar", 18)}<span class="modo-longo">Voltar ao painel da loja</span><span class="modo-curto" aria-hidden="true">Painel</span></button>`
-    : `<button type="button" class="botao modo" data-acao="modo" aria-label="Ver como cliente">${i("pessoa", 18)}<span class="modo-longo">Ver como cliente</span><span class="modo-curto" aria-hidden="true">Cliente</span></button>`;
+    : ui.previa
+      ? ""
+      : `<button type="button" class="botao modo" data-acao="modo" aria-label="Ver como cliente">${i("pessoa", 18)}<span class="modo-longo">Ver como cliente</span><span class="modo-curto" aria-hidden="true">Cliente</span></button>`;
   const sino = ui.demo ? "" : iconeBotao("avisos", ui.previa ? "Avisos e notificações" : "Localização e avisos da loja", "sino");
   const bloquear = ui.previa || ui.demo ? "" : iconeBotao("bloquear", "Bloquear painel", "cadeado");
   return trocar + sino + iconeBotao("preferencias", "Preferências", "engrenagem") + bloquear;
