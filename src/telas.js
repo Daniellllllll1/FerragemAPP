@@ -168,7 +168,7 @@ function ficha(ctx, c) {
   const ultimaTroca = ctx.historico?.at(-1);
   const avisoSenha = ui.previa && ultimaTroca?.evento === "redefinicao"
     ? `<p class="nota aviso-senha">${i("escudo", 18)}<span>Senha redefinida no balcão em ${esc(new Date(ultimaTroca.quando).toLocaleString("pt-BR"))}. Se não pediu a troca, fale com a loja.</span></p>` : "";
-  return `<div class="so-impressao">Ferragem · Extrato de fiado · ${dataCurta(hoje())}${ui.demo ? " · Demonstração" : ""}</div>
+  return `<div class="so-impressao">Ferragem Anschau · Extrato de fiado · ${dataCurta(hoje())}${ui.demo ? " · Demonstração" : ""}</div>
     <div class="linha-voltar">${inicio}${ui.oculto ? "" : imprimir}</div>
     <div class="ficha-nome"><div><h1 tabindex="-1">${esc(c.nome)}</h1>${dadosCliente}</div>${editar}</div>
     ${pendente}<section class="resumo ficha ${ui.previa ? "consulta" : ""}" aria-label="Saldo do cliente">

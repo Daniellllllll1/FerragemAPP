@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Ferragem · Caderneta de fiado",
-  "short_name": "Ferragem",
+  "name": "Ferragem Anschau · Caderneta de fiado",
+  "short_name": "Ferragem Anschau",
   "description": "Controle local do fiado, de produtos e de promoções.",
   "lang": "pt-BR",
   "display": "standalone",

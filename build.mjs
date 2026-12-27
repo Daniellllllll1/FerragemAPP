@@ -11,7 +11,7 @@ const gravar = (arquivo, dados) => writeFile(caminho(arquivo), dados);
 const saida = "../App Ferragem - revisado.html";
 
 const [estrutura, estilo, marca, arte, fonte, licenca, programa, manifesto, worker] = await Promise.all([
-  ler("src/index.html"), ler("src/estilos.css"), ler("src/marca.svg"), ler("src/arte.svg"),
+  ler("src/index.html"), ler("src/estilos.css"), readFile(caminho("src/logo.png")), ler("src/arte.svg"),
   readFile(caminho(`${fonteDir}files/dm-sans-latin-wght-normal.woff2`), "base64"),
   ler(`${fonteDir}LICENSE`),
   build({
@@ -25,7 +25,7 @@ const [estrutura, estilo, marca, arte, fonte, licenca, programa, manifesto, work
 const js = programa.outputFiles[0].text.replace(/\r\n/g, "\n");
 const hash = createHash("sha256").update(js).digest("base64");
 const css = `/* ${licenca} */\n${estilo.replace("{{fonte}}", fonte)}`;
-const favicon = `data:image/svg+xml;base64,${Buffer.from(marca).toString("base64")}`;
+const favicon = `data:image/png;base64,${icone(64).toString("base64")}`;
 function montar(web) {
   const instalacao = web ? `<link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icone-192.png">` : "";
@@ -37,9 +37,8 @@ function montar(web) {
 }
 
 function icone(tamanho) {
-  const marcaInterna = marca.slice(marca.indexOf("<path"), marca.indexOf("</svg>"));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 84" width="${tamanho}" height="${tamanho}">
-    <rect width="84" height="84" fill="#ffffff"/><g transform="translate(10 10)">${marcaInterna}</g>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="${tamanho}" height="${tamanho}">
+    <image href="data:image/png;base64,${marca.toString("base64")}" width="1024" height="1024"/>
   </svg>`;
   return new Resvg(svg).render().asPng();
 }
